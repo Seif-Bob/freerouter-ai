@@ -187,6 +187,15 @@ export const PREFIX_MAP: Record<string, string> = {
   XFYUN_: 'xfyun',
   SPARK_: 'xfyun',
   IFLYTEK_: 'xfyun',
+  VERCEL_AI_GATEWAY_: 'vercel',
+  VERCEL_: 'vercel',
+  AI_GATEWAY_: 'vercel',
+  NOUS_PORTAL_: 'nous',
+  NOUS_: 'nous',
+  TOKENHARBOR_: 'tokenharbor',
+  TOKEN_HARBOR_: 'tokenharbor',
+  HETZNER_INFERENCE_: 'hetzner',
+  HETZNER_: 'hetzner',
 };
 
 export const AUTH_JSON_PROVIDER_MAP: Record<string, string> = {
@@ -334,6 +343,16 @@ export const AUTH_JSON_PROVIDER_MAP: Record<string, string> = {
   keenable: 'keenable',
   outcrawl: 'outcrawl',
   tinyfish: 'tinyfish',
+  vercel: 'vercel',
+  'vercel-ai-gateway': 'vercel',
+  'ai-gateway': 'vercel',
+  nous: 'nous',
+  'nous-portal': 'nous',
+  nousresearch: 'nous',
+  tokenharbor: 'tokenharbor',
+  'token-harbor': 'tokenharbor',
+  hetzner: 'hetzner',
+  'hetzner-inference': 'hetzner',
 };
 
 export function detectPlatform(prefix: string): string | null {

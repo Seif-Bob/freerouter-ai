@@ -36,6 +36,9 @@ describe('parseBudget', () => {
     expect(parseBudget('1K calls/mo shared')).toBe(0);
     expect(parseBudget('~1,000 calls/mo shared trial key')).toBe(0);
     expect(parseBudget('10K neurons/day (shared)')).toBe(0);
+    expect(parseBudget('500K characters/month until Nov 21, 2026; 333K/month thereafter')).toBe(0);
+    expect(parseBudget('20K shared credits/month; non-commercial Free plan')).toBe(0);
+    expect(parseBudget('15K credits/month')).toBe(0);
   });
 
   it('scales a per-day token cap to the monthly column (live catalog labels)', () => {

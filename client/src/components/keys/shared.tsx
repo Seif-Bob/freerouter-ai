@@ -139,6 +139,10 @@ export const PLATFORMS: { value: Platform; label: string; url: string; keyless?:
   { value: 'volcengine', label: 'Volcengine Ark (free daily, needs cn real-name)', url: 'https://console.volcengine.com/ark' },
   { value: 'longcat', label: 'LongCat (free daily, email signup ok)', url: 'https://longcat.chat/platform' },
   { value: 'xfyun', label: 'iFlytek Spark (free Lite, needs cn real-name)', url: 'https://console.xfyun.cn' },
+  { value: 'vercel', label: 'Vercel AI Gateway ($5/mo credit, card required)', url: 'https://vercel.com/ai-gateway' },
+  { value: 'nous', label: 'Nous Portal (free :free routes, no card)', url: 'https://portal.nousresearch.com' },
+  { value: 'tokenharbor', label: 'Token Harbor (rolling free tier, no card)', url: 'https://tokenharbor.ai' },
+  { value: 'hetzner', label: 'Hetzner Inference (EU pay-per-token, spend-capped)', url: 'https://console.hetzner.cloud' },
 ]
 
 /** Providers a new user can pick (`hidden` ones only stay for existing keys). */

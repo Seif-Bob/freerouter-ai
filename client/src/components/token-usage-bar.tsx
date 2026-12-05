@@ -13,10 +13,9 @@ const LEGEND_COLLAPSED_PX = 126
 // each model's own page instead.
 export function TokenUsageBar({ data }: { data: TokenUsageData }) {
   const { t } = useI18n()
-  // Header, bar and legend all come from the per-model rows, so they always
-  // agree: usage on models with no published quota is not taken off the pool
-  // (#2226), and a model over its own budget counts only up to that budget.
-  const { rows, unpublishedCount, totalBudget, remaining, used, usedPct, allModelsUsed } = summarizeBudget(data)
+  // Header and bar use pool-deduped budgets when `pools` is provided so shared
+  // platform allowances are counted once rather than per model (#1065).
+  const { rows, unpublishedCount, totalBudget, remaining, used, usedPct, allModelsUsed, poolSegments } = summarizeBudget(data)
   const remainingPct = totalBudget > 0 ? formatPercent(remaining / totalBudget) : '0%'
 
   const [expanded, setExpanded] = useState(false)
@@ -60,16 +59,27 @@ export function TokenUsageBar({ data }: { data: TokenUsageData }) {
       </div>
 
       <div className="flex h-2.5 rounded-full overflow-hidden bg-muted">
-        {rows.map(m => (
-          <div
-            key={m.modelDbId ?? `${m.platform}:${m.modelId ?? m.displayName}`}
-            title={`${m.displayName} (${m.platform}): ${formatTokens(m.remainingTokens)} ${t('models.remaining')}, ${formatTokens(m.usedTokens)} ${t('models.used')}`}
-            style={{
-              width: `${m.widthPct}%`,
-              backgroundColor: platformColors[m.platform] ?? '#94a3b8',
-            }}
-          />
-        ))}
+        {poolSegments && poolSegments.length > 0
+          ? poolSegments.map(p => (
+              <div
+                key={p.poolKey}
+                title={`${p.platform} (${p.poolKey}): ${formatTokens(p.remainingTokens)} ${t('models.remaining')}, ${formatTokens(p.usedTokens)} ${t('models.used')}`}
+                style={{
+                  width: `${p.widthPct}%`,
+                  backgroundColor: platformColors[p.platform] ?? '#94a3b8',
+                }}
+              />
+            ))
+          : rows.map(m => (
+              <div
+                key={m.modelDbId ?? `${m.platform}:${m.modelId ?? m.displayName}`}
+                title={`${m.displayName} (${m.platform}): ${formatTokens(m.remainingTokens)} ${t('models.remaining')}, ${formatTokens(m.usedTokens)} ${t('models.used')}`}
+                style={{
+                  width: `${m.widthPct}%`,
+                  backgroundColor: platformColors[m.platform] ?? '#94a3b8',
+                }}
+              />
+            ))}
         {used > 0 && (
           <div
             title={`${formatTokens(used)} ${t('models.used')}`}

@@ -67,6 +67,7 @@ import { OnomeoProvider } from './onomeo.js';
 import { IteraComputeProvider } from './iteracompute.js';
 import { SerpSearchProvider } from './serpsearch.js';
 import { BraveProvider } from './brave.js';
+import { NousProvider } from './nous.js';
 
 const providers = new Map<Platform, BaseProvider>();
 
@@ -718,6 +719,33 @@ register(new OpenAICompatProvider({
 // auto-configures and works anonymously (key 0000000000, lowest queue
 // priority); a registered aihorde.net key raises priority. See issue #345.
 register(new AIHordeProvider());
+
+// Vercel AI Gateway — $5/month free credit with card on file. `/v1/models` is
+// public (200 without auth), so validate against `/v1/credits` (401 without key).
+register(new OpenAICompatProvider({
+  platform: 'vercel',
+  name: 'Vercel AI Gateway',
+  baseUrl: 'https://ai-gateway.vercel.sh/v1',
+  validateUrl: 'https://ai-gateway.vercel.sh/v1/credits',
+}));
+
+// Nous Portal (Nous Research) — `/v1/models` is public HTTP 200 without auth;
+// NousProvider disables automated key probing so keys aren't false-validated.
+register(new NousProvider());
+
+// Token Harbor — OpenAI-compatible gateway with rolling free-tier models.
+register(new OpenAICompatProvider({
+  platform: 'tokenharbor',
+  name: 'Token Harbor',
+  baseUrl: 'https://tokenharbor.ai/v1',
+}));
+
+// Hetzner Inference API — EU pay-per-token endpoint supporting spend-capped tokens.
+register(new OpenAICompatProvider({
+  platform: 'hetzner',
+  name: 'Hetzner Inference',
+  baseUrl: 'https://inference.hetzner.com/v1',
+}));
 
 // Placeholder so getProvider('custom')/hasProvider('custom')/getAllProviders()
 // behave — but the real instance is built per-key by resolveProvider(), since

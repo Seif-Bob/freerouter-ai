@@ -21,6 +21,7 @@ import {
 import { ensureAllModelsInProfiles } from './profile-models.js';
 import { applyKeylessDefaults } from './keyless-defaults.js';
 import { resolveCatalogCapabilities } from '../lib/model-capabilities.js';
+import { isDirectDiscoveryEnabled } from './builtin-model-discovery.js';
 
 // Generative-media modalities are routed into the separate media_models table
 // (see services/media.ts), never into the chat `models` table.
@@ -988,15 +989,17 @@ function applyCatalogInner(db: Db, catalog: Catalog): NonNullable<SyncResult['co
     // managedPlatforms. Rows the catalog listed were adopted above and are
     // source='catalog' by now, so what is left is exactly the discovered
     // stopgap the catalog has superseded.
-    const managed = catalogPlatforms(catalog);
-    const discoveredRows = db
-      .prepare('SELECT id, platform FROM models WHERE source = ?')
-      .all(DISCOVERED_MODEL_SOURCE) as { id: number; platform: string }[];
-    for (const d of discoveredRows) {
-      if (!managed.has(d.platform)) continue;
-      deleteFb.run(d.id);
-      deleteModel.run(d.id);
-      counts.removed++;
+    if (!isDirectDiscoveryEnabled()) {
+      const managed = catalogPlatforms(catalog);
+      const discoveredRows = db
+        .prepare('SELECT id, platform FROM models WHERE source = ?')
+        .all(DISCOVERED_MODEL_SOURCE) as { id: number; platform: string }[];
+      for (const d of discoveredRows) {
+        if (!managed.has(d.platform)) continue;
+        deleteFb.run(d.id);
+        deleteModel.run(d.id);
+        counts.removed++;
+      }
     }
 
     // #1516: sweep rows pinned to keys that no longer exist. The DELETE-key

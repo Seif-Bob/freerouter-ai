@@ -489,4 +489,51 @@ describe('Fallback API', () => {
     const { status: tsStatus } = await request(app, 'POST', '/api/fallback/sort/toString');
     expect(tsStatus).toBe(400);
   });
+
+  it('GET /api/fallback/token-usage deduplicates shared pools once per pool (#1065)', async () => {
+    const db = getDb();
+    const { body: before } = await request(app, 'GET', '/api/fallback/token-usage');
+    const secret = encrypt('mistral-pool-key');
+    db.prepare(`
+      INSERT INTO api_keys (platform, label, encrypted_key, iv, auth_tag, status, enabled)
+      VALUES ('mistral', 'mistral-test', ?, ?, ?, 'healthy', 1)
+    `).run(secret.encrypted, secret.iv, secret.authTag);
+
+    db.prepare(`
+      INSERT INTO models (platform, model_id, display_name, intelligence_rank, speed_rank, size_label, monthly_token_budget, enabled)
+      VALUES
+        ('mistral', 'pool-test-a', 'Pool Test A', 10, 10, 'Medium', '~50-100M', 1),
+        ('mistral', 'pool-test-b', 'Pool Test B', 11, 10, 'Medium', '~50-100M', 1),
+        ('mistral', 'pool-test-c', 'Pool Test C', 12, 10, 'Medium', '~50-100M', 1)
+    `).run();
+
+    // Ensure profile or fallback_config includes the inserted test models
+    const activeProfile = db.prepare("SELECT value FROM settings WHERE key = 'active_profile_id'").get() as { value: string } | undefined;
+    const insertedIds = (db.prepare("SELECT id, model_id FROM models WHERE platform = 'mistral' AND model_id LIKE 'pool-test-%'").all() as { id: number; model_id: string }[]);
+    const profileId = activeProfile ? parseInt(activeProfile.value) || null : null;
+    for (let i = 0; i < insertedIds.length; i++) {
+      const m = insertedIds[i]!;
+      db.prepare('INSERT OR IGNORE INTO fallback_config (model_db_id, priority, enabled) VALUES (?, ?, 1)').run(m.id, 900 + i);
+      if (profileId) {
+        db.prepare('INSERT OR IGNORE INTO profile_models (profile_id, model_db_id, priority, enabled) VALUES (?, ?, ?, 1)').run(profileId, m.id, 900 + i);
+      }
+    }
+
+    const month = new Date().toISOString().slice(0, 7);
+    db.prepare('INSERT INTO model_monthly_usage (platform, model_id, month, tokens) VALUES (?, ?, ?, ?)').run('mistral', 'pool-test-a', month, 1_000_000);
+    db.prepare('INSERT INTO model_monthly_usage (platform, model_id, month, tokens) VALUES (?, ?, ?, ?)').run('mistral', 'pool-test-b', month, 2_000_000);
+    db.prepare('INSERT INTO model_monthly_usage (platform, model_id, month, tokens) VALUES (?, ?, ?, ?)').run('mistral', 'pool-test-c', month, 500_000);
+
+    const { status, body } = await request(app, 'GET', '/api/fallback/token-usage');
+    expect(status).toBe(200);
+    // All mistral models share one 100M pool, never 300M+ across 3 models.
+    expect(body.totalBudget).toBe(before.totalBudget + 100_000_000);
+    expect(body.pools).toBeDefined();
+    expect(body.totalBudget).toBe(body.pools.reduce((s: number, p: any) => s + p.budget, 0));
+    const mistralPool = body.pools.find((p: any) => p.poolKey === 'mistral::experiment-pool');
+    expect(mistralPool).toBeDefined();
+    expect(mistralPool.budget).toBe(100_000_000);
+    expect(mistralPool.used).toBe(3_500_000);
+    expect(mistralPool.modelCount).toBeGreaterThanOrEqual(3);
+  });
 });

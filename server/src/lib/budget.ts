@@ -39,10 +39,10 @@ export function parseBudget(s: string): number {
   const high = parseFloat(m[2] ?? m[1]);
   if (Number.isNaN(high)) return 0;
   // The magnitude must measure tokens. When the unit is immediately followed
-  // by a request-shaped word, the number counts requests/calls/messages, not
-  // tokens, and has no place in a token budget.
+  // by a non-token word (requests/calls/neurons/characters/credits/time/media),
+  // it has no place in a token budget.
   const tail = head.slice((m.index ?? 0) + m[0].length);
-  if (/^\s*(?:rpd|rpm|rph|rps|req|requests?|calls?|messages?|prompts?|neurons?)\b/.test(tail)) return 0;
+  if (/^\s*(?:(?:shared|monthly|daily|free)\s+)*(?:rpd|rpm|rph|rps|req|requests?|calls?|messages?|prompts?|neurons?|chars?|characters?|credits?|secs?|seconds?|mins?|minutes?|images?|videos?)\b/.test(tail)) return 0;
   const tokens = high * (m[3] === 'm' ? 1_000_000 : 1_000);
   // A per-day cap is a daily allowance; the column asks for the monthly one,
   // and the pool renews every day (×30). Only a day/24h period qualifies, and

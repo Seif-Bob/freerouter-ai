@@ -319,6 +319,14 @@ export type Platform =
   // aihorde.net key raises queue priority. Has a dedicated AIHordeProvider that
   // normalizes the proxy's OpenAI divergences. See issue #345.
   | 'aihorde'
+  // Vercel AI Gateway — OpenAI-compatible gateway ($5/month credit with card on file).
+  | 'vercel'
+  // Nous Portal (Nous Research) — OpenAI-compatible gateway with free `:free` routes.
+  | 'nous'
+  // Token Harbor — OpenAI-compatible router with rolling free-tier routes, no card.
+  | 'tokenharbor'
+  // Hetzner Inference API — EU pay-per-token OpenAI-compatible endpoint (spend-capped keys).
+  | 'hetzner'
   // User-configured OpenAI-compatible endpoint (llama.cpp, LM Studio, vLLM,
   // Ollama, any base_url). The endpoint URL lives on the api_keys row; see #117.
   | 'custom';

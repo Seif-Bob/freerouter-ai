@@ -36,6 +36,12 @@ Your router updates its own model catalog from a signed feed: new free models, q
 
 ---
 
+> [!NOTE]
+> **Community Fork Notice:** This is a community fork of [`tashfeenahmed/freellmapi`](https://github.com/tashfeenahmed/freellmapi) (MIT License preserved) with local enhancements:
+> 1. **Accurate pool budgets:** Deduplicates shared-pool token budgets and excludes non-token units (`chars`, `credits`, etc.) in `/api/fallback/token-usage` and the dashboard budget bar.
+> 2. **Opt-in direct live model discovery:** Supports `DIRECT_MODEL_DISCOVERY=true` and `npm run scan:models -w server` (`--dry-run`, `--platform`, `--db`) with free-only safety filters, without modifying or bypassing `api.freellmapi.co` catalog license/signature checks.
+> 3. **Additional cloud providers:** Adds `vercel`, `nous`, `tokenharbor`, and `hetzner`.
+
 ## Contents
 
 - [Why this exists](#why-this-exists)

@@ -20,6 +20,8 @@ import { parseModelScope, scopeAllows } from '../lib/model-scope.js';
 import { getQuotaOutlook } from '../services/quota-outlook.js';
 import { getDecisionRoutingStatus, setDecisionRoutingSettings } from '../services/routing-decision.js';
 import { reasoningControlFor } from '../lib/reasoning-control.js';
+import { inferQuotaPoolKey } from '../services/provider-quota.js';
+import type { Platform } from '@freellmapi/shared/types.js';
 
 export const fallbackRouter = Router();
 
@@ -638,17 +640,54 @@ fallbackRouter.get('/token-usage', (_req: Request, res: Response) => {
     };
   });
 
-  // Total budget counts all models (both enabled and disabled — they contribute to the pool)
-  const totalBudget = modelBudgets.reduce((s, m) => s + m.budget, 0);
+  // Deduplicate shared provider quota pools (#1065) so models sharing a single
+  // platform allowance (e.g. Mistral, Cloudflare) are counted once instead of N×.
+  // Custom endpoints keep each model's already-apportioned budget.
+  interface TokenUsagePool {
+    poolKey: string;
+    platform: string;
+    budget: number;
+    used: number;
+    modelCount: number;
+  }
+  const poolMap = new Map<string, TokenUsagePool>();
+  for (let i = 0; i < modelBudgets.length; i++) {
+    const mb = modelBudgets[i]!;
+    const endpointScope = prelim[i]!.m.endpoint_scope;
+    const poolKey = mb.platform === 'custom'
+      ? `custom::${endpointScope || 'default'}::${mb.modelId}`
+      : inferQuotaPoolKey(mb.platform as Platform, mb.modelId);
+    const existing = poolMap.get(poolKey);
+    if (existing) {
+      existing.budget = Math.max(existing.budget, mb.budget);
+      existing.used += mb.used;
+      existing.modelCount += 1;
+    } else {
+      poolMap.set(poolKey, {
+        poolKey,
+        platform: mb.platform,
+        budget: mb.budget,
+        used: mb.used,
+        modelCount: 1,
+      });
+    }
+  }
+  const pools = [...poolMap.values()].sort(
+    (a, b) => b.budget - a.budget || a.poolKey.localeCompare(b.poolKey),
+  );
+
+  // Total budget counts each shared quota pool once (mirroring /api/free-tier).
+  const totalBudget = pools.reduce((s, p) => s + p.budget, 0);
   const totalUsed = modelBudgets.reduce((s, m) => s + m.used, 0);
-  // cappedUsed only sums usage from models that contribute to totalBudget (budget > 0)
-  const cappedUsed = modelBudgets.filter(m => m.budget > 0).reduce((s, m) => s + m.used, 0);
+  // cappedUsed only sums usage from pools that contribute to totalBudget (budget > 0)
+  const cappedUsed = pools.filter(p => p.budget > 0).reduce((s, p) => s + p.used, 0);
 
   res.json({
     totalBudget,
     totalUsed,
     cappedUsed,
     models: modelBudgets,
+    pools,
   });
 });
 

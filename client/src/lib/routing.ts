@@ -140,6 +140,8 @@ export interface TokenUsageData {
    *  derives used/remaining from the clamped per-model rows, so it also works
    *  against an older API that does not send this field. */
   cappedUsed?: number
+  /** Deduplicated quota pools returned by GET /api/fallback/token-usage. */
+  pools?: { poolKey: string; platform: string; budget: number; used: number; modelCount?: number }[]
   /** Served smartest-first (intelligenceRank 1 = smartest); the bar and its
    *  legend keep that order. */
   models: { modelDbId?: number; displayName: string; platform: string; modelId?: string; intelligenceRank?: number; budget: number; used?: number }[]
@@ -521,6 +523,10 @@ export const platformColors: Record<string, string> = {
   apinex:      '#06b6d4',
   onomeo:      '#f97316',
   iteracompute:'#f59e0b',
+  vercel:      '#171717',
+  nous:        '#4f46e5',
+  tokenharbor: '#0284c7',
+  hetzner:     '#d50c2d',
 }
 
 // ── Grouped (unified) rendering ──────────────────────────────────────────────

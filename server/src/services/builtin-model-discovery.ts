@@ -14,6 +14,7 @@ import { clearCatalogModelTombstone, isCatalogModelTombstoned } from './model-st
 import { customModelSeed } from './custom-model-seed.js';
 import { ensureModelInProfiles } from './profile-models.js';
 import { customModelSyncFreePatterns, customModelSyncIntervalMs } from './custom-model-sync.js';
+import { isSearchPlatform } from '../lib/search-platforms.js';
 
 // ── Model discovery for built-in providers the catalog does not carry (#1348) ──
 //
@@ -48,7 +49,25 @@ import { customModelSyncFreePatterns, customModelSyncIntervalMs } from './custom
  *  zero rows, enabled or disabled, in the signed live catalog (checked against
  *  2026.09.27). Remove a platform here in the same change that adds it to the
  *  catalog; managedPlatforms in the catalog covers binaries already shipped. */
-export const BUILTIN_DISCOVERY_PLATFORMS: readonly Platform[] = ['longcat', 'siliconflow'];
+export const BUILTIN_DISCOVERY_PLATFORMS: readonly Platform[] = [
+  'longcat',
+  'siliconflow',
+  'vercel',
+  'nous',
+  'tokenharbor',
+  'hetzner',
+];
+
+const NON_CHAT_DISCOVERY_PLATFORMS = new Set<string>(['beatapi']);
+
+/**
+ * When `DIRECT_MODEL_DISCOVERY=true`, bypass the 30-day catalog gate and allow
+ * discovering models directly from any configured OpenAI-compatible provider's
+ * `/models` endpoint (with strict free-only filtering on mixed aggregators).
+ */
+export function isDirectDiscoveryEnabled(): boolean {
+  return process.env.DIRECT_MODEL_DISCOVERY?.trim().toLowerCase() === 'true';
+}
 
 /** `BUILTIN_MODEL_DISCOVERY`: 'manual' (default) keeps only the dashboard's
  *  Fetch models action, so nothing is registered without the operator picking
@@ -78,12 +97,17 @@ export interface DiscoveryEligibility {
 /** Whether `platform` may fill its model list from its own /models. */
 export function builtinDiscoveryEligibility(db: Db, platform: string): DiscoveryEligibility {
   if (builtinDiscoveryMode() === 'off') return { eligible: false, reason: 'disabled' };
-  if (!(BUILTIN_DISCOVERY_PLATFORMS as readonly string[]).includes(platform)) {
+  const direct = isDirectDiscoveryEnabled();
+  if (!direct) {
+    if (!(BUILTIN_DISCOVERY_PLATFORMS as readonly string[]).includes(platform)) {
+      return { eligible: false, reason: 'not_allowlisted' };
+    }
+  } else if (platform === 'custom' || isSearchPlatform(platform) || NON_CHAT_DISCOVERY_PLATFORMS.has(platform)) {
     return { eligible: false, reason: 'not_allowlisted' };
   }
   const provider = getProvider(platform as Platform);
   if (!(provider instanceof OpenAICompatProvider)) return { eligible: false, reason: 'not_openai_compatible' };
-  if (appliedCatalogPlatforms(db).has(platform) || hasCatalogOwnedRows(db, platform)) {
+  if (!direct && (appliedCatalogPlatforms(db).has(platform) || hasCatalogOwnedRows(db, platform))) {
     return { eligible: false, reason: 'catalog_managed' };
   }
   return { eligible: true, provider };
@@ -232,12 +256,26 @@ function patternMatches(pattern: string, id: string): boolean {
   return new RegExp(`^${escaped.join('.*')}$`).test(id);
 }
 
+// Mixed free+paid aggregators: automatic discovery MUST only register models
+// explicitly marked free or carrying a `:free` / `-free` suffix.
+const FREE_MARKER_REQUIRED_PLATFORMS = new Set([
+  'openrouter', 'unorouter', 'bazaarlink', 'routeway', 'requesty', 'kilo',
+  'electronhub', 'inferbase', 'aclide', 'router9', 'huggingface', 'nous',
+]);
+
+// Providers whose `/models` includes credit-billed or paid models without
+// consistent free suffixes: skip unpriced models during automatic passes.
+const MANUAL_ONLY_AUTO_PLATFORMS = new Set([
+  'vercel', 'hetzner', 'tokenharbor', 'mistral', 'cohere', 'sail', 'reka', 'opencode',
+]);
+
 /**
  * Which discovered models an AUTOMATIC pass may register. Stricter than a
  * dashboard pick, because nobody looked at the list:
  *  - chat only: embedding, image, audio, transcription and video ids are
  *    skipped (#1051), as in the custom-model sync;
  *  - an upstream that prices a model and says it is not free is skipped;
+ *  - mixed/paid platforms require explicit free signals (`isFree: true` or `:free`);
  *  - CUSTOM_MODEL_SYNC_FREE_PATTERNS, when set, applies here too (#746).
  */
 export function autoRegistrable(models: DiscoveredModel[], platform?: string): { accepted: DiscoveredModel[]; nonChat: number; paid: number } {
@@ -248,6 +286,11 @@ export function autoRegistrable(models: DiscoveredModel[], platform?: string): {
   for (const model of models) {
     if (model.kind !== undefined || specialistTask(model.id, platform) || isToolcallDecision(platform,model.id)) { nonChat += 1; continue; }
     if (model.priceNote !== undefined && model.isFree !== true) { paid += 1; continue; }
+    if (platform && MANUAL_ONLY_AUTO_PLATFORMS.has(platform) && model.isFree !== true) { paid += 1; continue; }
+    if (platform && FREE_MARKER_REQUIRED_PLATFORMS.has(platform)) {
+      const hasFreeMarker = model.isFree === true || /(?:^|[-:/])free$/i.test(model.id);
+      if (!hasFreeMarker) { paid += 1; continue; }
+    }
     if (freePatterns.length > 0 && !freePatterns.some(p => patternMatches(p, model.id))) { paid += 1; continue; }
     accepted.push(model);
   }
@@ -284,7 +327,15 @@ export async function runBuiltinModelDiscovery(db: Db, only?: string): Promise<B
   };
   if (builtinDiscoveryMode() !== 'auto') return result;
 
-  const platforms = only ? [only] : [...BUILTIN_DISCOVERY_PLATFORMS];
+  const platforms = only
+    ? [only]
+    : isDirectDiscoveryEnabled()
+      ? (db.prepare(`
+          SELECT DISTINCT platform FROM api_keys
+           WHERE enabled = 1 AND status != 'invalid'
+           ORDER BY platform
+        `).all() as { platform: string }[]).map(r => r.platform)
+      : [...BUILTIN_DISCOVERY_PLATFORMS];
   for (const platform of platforms) {
     const eligibility = builtinDiscoveryEligibility(db, platform);
     if (!eligibility.eligible || !eligibility.provider) continue;

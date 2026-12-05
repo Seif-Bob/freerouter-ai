@@ -132,4 +132,28 @@ describe('summarizeBudget', () => {
     const older = summarizeBudget({ models: issueModels })
     expect(older).toEqual(newer)
   })
+
+  it('uses deduplicated pools when provided and keeps bar segment percentages at 100%', () => {
+    const s = summarizeBudget({
+      totalUsed: 25_000_000,
+      models: [
+        model('mistral', 'codestral-latest', 1, 100_000_000, 10_000_000),
+        model('mistral', 'ministral-8b-latest', 2, 100_000_000, 5_000_000),
+        model('groq', 'llama-70b', 3, 15_000_000, 5_000_000),
+        model('nvidia', 'nim', 4, 0, 5_000_000),
+      ],
+      pools: [
+        { poolKey: 'mistral::experiment-pool', platform: 'mistral', budget: 100_000_000, used: 15_000_000, modelCount: 2 },
+        { poolKey: 'groq::account', platform: 'groq', budget: 15_000_000, used: 5_000_000, modelCount: 1 },
+        { poolKey: 'nvidia::credit-pool', platform: 'nvidia', budget: 0, used: 5_000_000, modelCount: 1 },
+      ],
+    })
+    expect(s.totalBudget).toBe(115_000_000)
+    expect(s.used).toBe(20_000_000)
+    expect(s.remaining).toBe(95_000_000)
+    expect(s.allModelsUsed).toBe(25_000_000)
+    expect(s.poolSegments).toHaveLength(2)
+    const barPct = (s.poolSegments ?? []).reduce((t, p) => t + p.widthPct, 0) + s.usedPct
+    expect(barPct).toBeCloseTo(100, 9)
+  })
 })

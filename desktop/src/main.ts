@@ -287,6 +287,8 @@ if (!app.requestSingleInstanceLock()) {
     // dashboard's version row — no manifest lookup, and it cannot disagree with
     // the app the user actually launched (#703).
     process.env.FREEAPI_VERSION = app.getVersion();
+    process.env.DIRECT_MODEL_DISCOVERY ??= 'true';
+    process.env.BUILTIN_MODEL_DISCOVERY ??= 'auto';
 
     initUpdater({
       autoCheckEnabled: () => {

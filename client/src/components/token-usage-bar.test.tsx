@@ -93,4 +93,59 @@ describe('TokenUsageBar header (#2226)', () => {
     })
     expect(text).toBe('534.1M remaining · 100% of 535.0M · 900.0K used')
   })
+
+  it('renders provider cards with accessible totals, daily RPD, and refresh timers', () => {
+    const resetFuture = new Date(Date.now() + 5 * 3_600_000 + 15 * 60_000).toISOString()
+    render({
+      totalBudget: 90_000_000,
+      totalUsed: 1_000_000,
+      cappedUsed: 1_000_000,
+      models: [
+        { ...m('google', 'gemma-4-31b-it', 1, 30_000_000, 1_000_000), resetAt: resetFuture, resetCadence: 'daily_pt' },
+        { ...m('google', 'gemini-2.5-flash', 2, 3_000_000, 0), resetAt: resetFuture, resetCadence: 'daily_pt' },
+      ],
+      pools: [
+        { poolKey: 'google::model::gemma-4-31b-it', platform: 'google', budget: 30_000_000, used: 1_000_000, resetAt: resetFuture, resetCadence: 'daily_pt' },
+        { poolKey: 'google::model::gemini-2.5-flash', platform: 'google', budget: 60_000_000, used: 0, resetAt: resetFuture, resetCadence: 'daily_pt' },
+      ],
+      providers: [
+        {
+          platform: 'google',
+          budget: 90_000_000,
+          used: 1_000_000,
+          allUsed: 1_000_000,
+          remaining: 89_000_000,
+          modelCount: 15,
+          unpublishedCount: 1,
+          rpdUsed: 4,
+          rpdLimit: 2220,
+          resetAt: resetFuture,
+          resetCadence: 'daily_pt',
+          isSharedPool: false,
+        },
+        {
+          platform: 'kilo',
+          budget: 0,
+          used: 0,
+          allUsed: 0,
+          remaining: 0,
+          modelCount: 7,
+          unpublishedCount: 7,
+          rpdUsed: 0,
+          rpdLimit: null,
+          resetAt: null,
+          resetCadence: 'rolling_24h',
+          isSharedPool: true,
+        },
+      ],
+    })
+    const grid = container.querySelector('[aria-label="Provider quotas and refresh schedule"]')
+    expect(grid).not.toBeNull()
+    expect(grid!.textContent).toContain('Google AI Studio')
+    expect(grid!.textContent).toContain('89.0M/90.0M')
+    expect(grid!.textContent).toContain('4/2,220/d')
+    expect(grid!.textContent).toContain('Kilo Gateway')
+    expect(grid!.textContent).toContain('free · ∞')
+    expect(grid!.textContent).toContain('24h')
+  })
 })

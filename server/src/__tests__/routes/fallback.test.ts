@@ -535,5 +535,51 @@ describe('Fallback API', () => {
     expect(mistralPool.budget).toBe(100_000_000);
     expect(mistralPool.used).toBe(3_500_000);
     expect(mistralPool.modelCount).toBeGreaterThanOrEqual(3);
+    expect(mistralPool.resetCadence).toBe('monthly');
+    expect(body.monthlyResetAt).toBeTruthy();
+  });
+
+  it('sums independent per-model budgets on Google while deduplicating -latest aliases and reporting refresh schedules', async () => {
+    const db = getDb();
+    db.prepare("DELETE FROM api_keys WHERE platform = 'google'").run();
+    const { body: before } = await request(app, 'GET', '/api/fallback/token-usage');
+
+    const secret = encrypt('google-per-model-key');
+    const inserted = db.prepare(`
+      INSERT INTO api_keys (platform, label, encrypted_key, iv, auth_tag, status, enabled)
+      VALUES ('google', 'google-per-model-test', ?, ?, ?, 'healthy', 1)
+    `).run(secret.encrypted, secret.iv, secret.authTag);
+
+    try {
+      const { status, body } = await request(app, 'GET', '/api/fallback/token-usage');
+      expect(status).toBe(200);
+      expect(Array.isArray(body.providers)).toBe(true);
+
+      const googleProvider = body.providers.find((p: any) => p.platform === 'google');
+      expect(googleProvider).toBeDefined();
+      expect(googleProvider.isSharedPool).toBe(false);
+      expect(googleProvider.resetCadence).toBe('daily_pt');
+      expect(Date.parse(googleProvider.resetAt)).toBeGreaterThan(Date.now());
+      expect(googleProvider.modelCount).toBeGreaterThanOrEqual(2);
+      // Independent Google models (e.g. Flash + Gemma 4) sum instead of collapsing to max(single model).
+      expect(googleProvider.budget).toBeGreaterThan(30_000_000);
+      expect(body.totalBudget).toBe(before.totalBudget + googleProvider.budget);
+
+      // Verify -latest aliases fold into an active sibling rather than adding extra pools.
+      const googlePools = body.pools.filter((p: any) => p.platform === 'google');
+      const hasActiveFlash = body.models.some(
+        (m: any) => m.platform === 'google' && /^gemini-[\d.]+-flash(?!-lite)/i.test(m.modelId),
+      );
+      if (hasActiveFlash) {
+        expect(googlePools.some((p: any) => p.poolKey === 'google::model::gemini-flash-latest')).toBe(false);
+      }
+
+      const mistralProvider = body.providers.find((p: any) => p.platform === 'mistral');
+      expect(mistralProvider).toBeDefined();
+      expect(mistralProvider.isSharedPool).toBe(true);
+      expect(mistralProvider.resetCadence).toBe('monthly');
+    } finally {
+      db.prepare('DELETE FROM api_keys WHERE id = ?').run(inserted.lastInsertRowid);
+    }
   });
 });

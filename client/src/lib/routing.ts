@@ -132,6 +132,31 @@ export interface RoutingData {
 // A merged row: fallback-chain metadata + live bandit scores.
 export type Row = FallbackEntry & Partial<RoutingScore>
 
+export type ResetCadence =
+  | 'live_header'
+  | 'daily_pt'
+  | 'daily_utc'
+  | 'rolling_24h'
+  | 'rolling_5h'
+  | 'weekly'
+  | 'monthly'
+  | 'credits'
+
+export interface ProviderBudgetSummary {
+  platform: string
+  budget: number
+  used: number
+  allUsed: number
+  remaining: number
+  modelCount: number
+  unpublishedCount: number
+  rpdUsed: number
+  rpdLimit: number | null
+  resetAt: string | null
+  resetCadence: ResetCadence
+  isSharedPool: boolean
+}
+
 export interface TokenUsageData {
   totalBudget: number
   totalUsed: number
@@ -140,11 +165,15 @@ export interface TokenUsageData {
    *  derives used/remaining from the clamped per-model rows, so it also works
    *  against an older API that does not send this field. */
   cappedUsed?: number
+  /** UTC ISO timestamp for the next monthly calendar reset. */
+  monthlyResetAt?: string
   /** Deduplicated quota pools returned by GET /api/fallback/token-usage. */
-  pools?: { poolKey: string; platform: string; budget: number; used: number; modelCount?: number }[]
+  pools?: { poolKey: string; platform: string; budget: number; used: number; modelCount?: number; resetAt?: string | null; resetCadence?: ResetCadence }[]
+  /** Per-provider totals, daily RPD usage, and refresh schedules. */
+  providers?: ProviderBudgetSummary[]
   /** Served smartest-first (intelligenceRank 1 = smartest); the bar and its
    *  legend keep that order. */
-  models: { modelDbId?: number; displayName: string; platform: string; modelId?: string; intelligenceRank?: number; budget: number; used?: number }[]
+  models: { modelDbId?: number; displayName: string; platform: string; modelId?: string; intelligenceRank?: number; budget: number; used?: number; resetAt?: string | null; resetCadence?: ResetCadence }[]
 }
 
 // Custom endpoints all share the generic 'custom' platform id, so show the

@@ -1,22 +1,138 @@
 import { useEffect, useRef, useState } from 'react'
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown, RefreshCw } from 'lucide-react'
 import { useI18n } from '@/i18n'
+import { PLATFORMS } from '@/components/keys/shared'
 import { summarizeBudget } from '@/lib/budget-legend'
-import { formatPercent, formatTokens, platformColors, type TokenUsageData } from '@/lib/routing'
+import { formatPercent, formatTokens, platformColors, type ProviderBudgetSummary, type ResetCadence, type TokenUsageData } from '@/lib/routing'
 
 const LEGEND_COLLAPSED_PX = 126
 
-// The monthly token budget: a stacked bar of every configured model's remaining
-// allowance, and under it one flat legend of models, smartest first. No
-// provider headers — the provider pool grouping (#1010) made the first thing on
-// the Models page read as "arranged by provider"; pool quota readings live on
-// each model's own page instead.
-export function TokenUsageBar({ data }: { data: TokenUsageData }) {
+function shortProviderName(platform: string): string {
+  if (platform === 'custom') return 'Custom'
+  const label = PLATFORMS.find(p => p.value === platform)?.label
+  return label ? label.replace(/\s*\([^)]*\)$/, '') : platform
+}
+
+function cadenceDescription(cadence: ResetCadence): string {
+  switch (cadence) {
+    case 'live_header': return 'Upstream header reset'
+    case 'daily_pt': return 'Daily reset (00:00 Pacific Time)'
+    case 'daily_utc': return 'Daily reset (00:00 UTC)'
+    case 'rolling_24h': return 'Rolling 24h window'
+    case 'rolling_5h': return 'Rolling 5h window'
+    case 'weekly': return 'Weekly reset (Monday UTC)'
+    case 'monthly': return 'Monthly calendar reset (UTC)'
+    case 'credits': return 'Prepaid / free credit balance'
+  }
+}
+
+function formatRefreshLabel(
+  cadence: ResetCadence | undefined,
+  resetAt: string | null | undefined,
+  nowMs: number,
+  locale: string,
+  compact = false,
+): { text: string; title: string } | null {
+  if (!cadence && !resetAt) return null
+  const c = cadence ?? 'monthly'
+  const desc = cadenceDescription(c)
+
+  if (resetAt) {
+    const targetMs = Date.parse(resetAt)
+    if (Number.isFinite(targetMs)) {
+      const diffMs = Math.max(0, targetMs - nowMs)
+      const fullLocal = new Date(targetMs).toLocaleString(locale)
+      const title = `${desc} · ${fullLocal}`
+      if (diffMs < 48 * 3_600_000) {
+        const totalMin = Math.max(1, Math.ceil(diffMs / 60_000))
+        const hrs = Math.floor(totalMin / 60)
+        const mins = totalMin % 60
+        const countdown = hrs > 0 ? (mins > 0 ? `${hrs}h ${mins}m` : `${hrs}h`) : `${mins}m`
+        if (compact) return { text: countdown, title }
+        const clock = new Date(targetMs).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
+        return { text: `${countdown} · ${clock}`, title }
+      }
+      const days = Math.max(2, Math.floor(diffMs / 86_400_000))
+      if (compact) return { text: `${days}d`, title }
+      const dateStr = new Date(targetMs).toLocaleDateString(locale, { month: 'short', day: 'numeric' })
+      return { text: `${dateStr} · ${days}d`, title }
+    }
+  }
+
+  switch (c) {
+    case 'rolling_24h': return { text: '24h', title: desc }
+    case 'rolling_5h': return { text: '5h', title: desc }
+    case 'daily_pt':
+    case 'daily_utc': return { text: '24h', title: desc }
+    case 'weekly': return { text: '7d', title: desc }
+    case 'monthly': return { text: '30d', title: desc }
+    case 'credits': return compact ? null : { text: 'credits', title: desc }
+    default: return null
+  }
+}
+
+function ProviderQuotaCard({ provider, nowMs, locale }: { provider: ProviderBudgetSummary; nowMs: number; locale: string }) {
   const { t } = useI18n()
-  // Header and bar use pool-deduped budgets when `pools` is provided so shared
-  // platform allowances are counted once rather than per model (#1065).
+  const refresh = formatRefreshLabel(provider.resetCadence, provider.resetAt, nowMs, locale)
+  const color = platformColors[provider.platform] ?? '#94a3b8'
+  const numFmt = new Intl.NumberFormat(locale)
+
+  return (
+    <div
+      className="flex flex-col gap-1 rounded-2xl border bg-background/50 px-3 py-2 text-xs tabular-nums"
+      title={`${shortProviderName(provider.platform)} · ${provider.isSharedPool ? 'shared account pool' : 'per-model quota'}${refresh ? ` · ${refresh.title}` : ''}`}
+    >
+      <div className="flex items-center justify-between gap-2 min-w-0">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <span className="size-2 rounded-sm shrink-0" style={{ backgroundColor: color }} />
+          <span className="font-medium truncate">{shortProviderName(provider.platform)}</span>
+          <span className="text-[11px] text-muted-foreground shrink-0">({provider.modelCount})</span>
+        </div>
+        {refresh && (
+          <span
+            className="inline-flex items-center gap-1 text-[11px] text-muted-foreground shrink-0"
+            title={`${t('freeTier.resetAt')}: ${refresh.title}`}
+          >
+            <RefreshCw className="size-2.5" aria-hidden="true" />
+            {refresh.text}
+          </span>
+        )}
+      </div>
+
+      <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+        {provider.budget > 0 ? (
+          <span>
+            <span className="font-mono text-foreground">{formatTokens(provider.remaining)}</span>
+            <span className="mx-0.5">/</span>
+            <span className="font-mono">{formatTokens(provider.budget)}</span>
+          </span>
+        ) : (
+          <span className="font-mono text-foreground">free · ∞</span>
+        )}
+        {provider.rpdLimit != null && provider.rpdLimit > 0 && (
+          <span className="font-mono shrink-0" title={`${numFmt.format(provider.rpdUsed)} / ${numFmt.format(provider.rpdLimit)} requests/day`}>
+            {numFmt.format(provider.rpdUsed)}/{numFmt.format(provider.rpdLimit)}/d
+          </span>
+        )}
+      </div>
+    </div>
+  )
+}
+
+// The monthly token budget: a stacked bar of every configured pool/model's
+// remaining allowance, a provider quota & refresh overview, and one flat
+// legend of models, smartest first.
+export function TokenUsageBar({ data }: { data: TokenUsageData }) {
+  const { t, locale } = useI18n()
   const { rows, unpublishedCount, totalBudget, remaining, used, usedPct, allModelsUsed, poolSegments } = summarizeBudget(data)
   const remainingPct = totalBudget > 0 ? formatPercent(remaining / totalBudget) : '0%'
+  const providers = data.providers ?? []
+
+  const [nowMs, setNowMs] = useState(() => Date.now())
+  useEffect(() => {
+    const id = setInterval(() => setNowMs(Date.now()), 60_000)
+    return () => clearInterval(id)
+  }, [])
 
   const [expanded, setExpanded] = useState(false)
   const [collapsible, setCollapsible] = useState(false)
@@ -89,30 +205,49 @@ export function TokenUsageBar({ data }: { data: TokenUsageData }) {
         )}
       </div>
 
+      {providers.length > 0 && (
+        <div
+          aria-label="Provider quotas and refresh schedule"
+          className="mt-3.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2"
+        >
+          {providers.map(p => (
+            <ProviderQuotaCard key={p.platform} provider={p} nowMs={nowMs} locale={locale} />
+          ))}
+        </div>
+      )}
+
       <div
         ref={legendRef}
         className="mt-4 overflow-hidden transition-[max-height] duration-300 ease-in-out"
         style={collapsible ? { maxHeight: expanded ? fullHeight : LEGEND_COLLAPSED_PX } : undefined}
       >
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-5 gap-y-1.5 text-xs tabular-nums">
-          {rows.map(m => (
-            <div key={m.modelDbId ?? `${m.platform}:${m.modelId ?? m.displayName}`} className="flex items-center gap-2 min-w-0">
-              <span
-                className="size-2 rounded-sm flex-shrink-0"
-                style={{ backgroundColor: platformColors[m.platform] ?? '#94a3b8' }}
-              />
-              <span className="truncate">{m.displayName}</span>
-              <span className="flex-1" />
-              {/* remaining / budget: a bare remaining figure gives no sense of
-                  how much of the allowance is gone (#887). */}
-              <span
-                className="font-mono text-muted-foreground"
-                title={t('models.legendRemainingTitle', { name: m.displayName, platform: m.platform })}
-              >
-                {formatTokens(m.remainingTokens)}<span className="mx-0.5">/</span>{formatTokens(m.budget)}
-              </span>
-            </div>
-          ))}
+          {rows.map(m => {
+            const refresh = formatRefreshLabel(m.resetCadence, m.resetAt, nowMs, locale, true)
+            return (
+              <div key={m.modelDbId ?? `${m.platform}:${m.modelId ?? m.displayName}`} className="flex items-center gap-2 min-w-0">
+                <span
+                  className="size-2 rounded-sm flex-shrink-0"
+                  style={{ backgroundColor: platformColors[m.platform] ?? '#94a3b8' }}
+                />
+                <span className="truncate">{m.displayName}</span>
+                <span className="flex-1" />
+                {refresh && (
+                  <span className="text-[11px] text-muted-foreground/75 shrink-0" title={`${t('freeTier.resetAt')}: ${refresh.title}`}>
+                    ↻ {refresh.text}
+                  </span>
+                )}
+                {/* remaining / budget: a bare remaining figure gives no sense of
+                    how much of the allowance is gone (#887). */}
+                <span
+                  className="font-mono text-muted-foreground shrink-0"
+                  title={t('models.legendRemainingTitle', { name: m.displayName, platform: m.platform })}
+                >
+                  {formatTokens(m.remainingTokens)}<span className="mx-0.5">/</span>{formatTokens(m.budget)}
+                </span>
+              </div>
+            )
+          })}
         </div>
       </div>
 

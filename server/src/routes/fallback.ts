@@ -12,7 +12,7 @@ import { BANDIT_PRESETS, isValidTimezone, type RoutingStrategy } from '../servic
 import { effectiveMonthlyBudget, monthlyBudgetScore, parseBudget } from '../lib/budget.js';
 import { getModelGroups } from '../services/model-groups.js';
 import { getPenaltyInspector, clearRouterPressure } from '../services/penalty-inspector.js';
-import { getCooldownCeilingMs, setCooldownCeilingMs, MIN_COOLDOWN_CEILING_MS, MAX_COOLDOWN_CEILING_MS, dailyWindowSql } from '../services/ratelimit.js';
+import { getCooldownCeilingMs, setCooldownCeilingMs, MIN_COOLDOWN_CEILING_MS, MAX_COOLDOWN_CEILING_MS, dailyWindowSql, pacificMidnight } from '../services/ratelimit.js';
 import { getActiveProfileId } from '../services/profile-models.js';
 import { endpointScopeForBaseUrl, qualifiedModelMemberId } from '../lib/endpoint-scope.js';
 import { overriddenFieldNames } from '../services/model-state.js';
@@ -20,7 +20,7 @@ import { parseModelScope, scopeAllows } from '../lib/model-scope.js';
 import { getQuotaOutlook } from '../services/quota-outlook.js';
 import { getDecisionRoutingStatus, setDecisionRoutingSettings } from '../services/routing-decision.js';
 import { reasoningControlFor } from '../lib/reasoning-control.js';
-import { inferQuotaPoolKey } from '../services/provider-quota.js';
+import { inferQuotaPoolKey, getQuotaStateForKeys } from '../services/provider-quota.js';
 import type { Platform } from '@freellmapi/shared/types.js';
 
 export const fallbackRouter = Router();
@@ -499,9 +499,107 @@ fallbackRouter.post('/sort/:preset', (req: Request, res: Response) => {
   res.json({ success: true, preset });
 });
 
+type ResetCadence =
+  | 'live_header'
+  | 'daily_pt'
+  | 'daily_utc'
+  | 'rolling_24h'
+  | 'rolling_5h'
+  | 'weekly'
+  | 'monthly'
+  | 'credits';
+
+const TOKEN_USAGE_DAY_MS = 86_400_000;
+const TOKEN_USAGE_FIVE_HOUR_MS = 5 * 3_600_000;
+
+/** Platforms whose free-tier allowances are tracked per model rather than one shared account pool. */
+const PER_MODEL_BUDGET_PLATFORMS = new Set([
+  'google', 'groq', 'cerebras', 'llmtr', 'septor', 'gizmo', 'lucidity', 'custom',
+]);
+
+const UTC_DAILY_PLATFORMS = new Set([
+  'cloudflare', 'openrouter', 'anyapi', 'modelscope', 'zro', 'novai', 'apinex',
+  'freeinference', 'septor', 'clod', 'blaze', 'lucidity', 'airforce', 'radeon',
+  'kenari', 'kiosapi', 'tanod', 'longcat', 'volcengine',
+]);
+
+const ROLLING_24H_PLATFORMS = new Set([
+  'groq', 'cerebras', 'dreamprompting', 'llmtr', 'simplellm', 'tokenharbor',
+  'kilo', 'ovh', 'llm7',
+]);
+
+const CREDIT_BALANCE_PLATFORMS = new Set([
+  'varosity', 'nvidia', 'cohere', 'reka', 'hetzner', 'aihorde',
+]);
+
+function nextUtcMidnightIso(now: number): string {
+  const d = new Date(now);
+  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1)).toISOString();
+}
+
+function nextMonthUtcIso(now: number): string {
+  const d = new Date(now);
+  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1)).toISOString();
+}
+
+function nextMondayUtcIso(now: number): string {
+  const d = new Date(now);
+  const daysUntilMon = ((8 - d.getUTCDay()) % 7) || 7;
+  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + daysUntilMon)).toISOString();
+}
+
+function normalizeResetIso(raw: string | null | undefined): string | null {
+  if (!raw?.trim()) return null;
+  const s = raw.trim();
+  const normalized = s.includes('T') ? s : `${s.replace(' ', 'T')}Z`;
+  const ms = Date.parse(normalized);
+  return Number.isFinite(ms) ? new Date(ms).toISOString() : null;
+}
+
+function resolveResetSchedule(
+  platform: string,
+  poolKey: string,
+  now: number,
+  liveResetByPool: ReadonlyMap<string, string>,
+  liveResetByPlatform: ReadonlyMap<string, string>,
+  oldest24hByPlatform: ReadonlyMap<string, number>,
+  oldest5hByPlatform: ReadonlyMap<string, number>,
+): { resetAt: string | null; resetCadence: ResetCadence } {
+  const live = liveResetByPool.get(poolKey) ?? liveResetByPlatform.get(platform);
+  if (live) return { resetAt: live, resetCadence: 'live_header' };
+  if (platform === 'google') {
+    return { resetAt: new Date(pacificMidnight(now, 1)).toISOString(), resetCadence: 'daily_pt' };
+  }
+  if (UTC_DAILY_PLATFORMS.has(platform) || poolKey === 'electronhub::daily-free') {
+    return { resetAt: nextUtcMidnightIso(now), resetCadence: 'daily_utc' };
+  }
+  if (platform === 'onomeo') {
+    const oldest = oldest5hByPlatform.get(platform);
+    return {
+      resetAt: oldest != null ? new Date(oldest + TOKEN_USAGE_FIVE_HOUR_MS).toISOString() : null,
+      resetCadence: 'rolling_5h',
+    };
+  }
+  if (ROLLING_24H_PLATFORMS.has(platform)) {
+    const oldest = oldest24hByPlatform.get(platform);
+    return {
+      resetAt: oldest != null ? new Date(oldest + TOKEN_USAGE_DAY_MS).toISOString() : null,
+      resetCadence: 'rolling_24h',
+    };
+  }
+  if (poolKey === 'electronhub::weekly-credit') {
+    return { resetAt: nextMondayUtcIso(now), resetCadence: 'weekly' };
+  }
+  if (CREDIT_BALANCE_PLATFORMS.has(platform)) {
+    return { resetAt: null, resetCadence: 'credits' };
+  }
+  return { resetAt: nextMonthUtcIso(now), resetCadence: 'monthly' };
+}
+
 // Token usage per model for the stacked bar
 fallbackRouter.get('/token-usage', (_req: Request, res: Response) => {
   const db = getDb();
+  const now = Date.now();
 
   // Get platforms that have enabled keys
   const platforms = db.prepare(`
@@ -613,6 +711,79 @@ fallbackRouter.get('/token-usage', (_req: Request, res: Response) => {
   }
   const seenUncappedByScope = new Map<string, number>();
 
+  const googleFlashSibling = activeModels.find(
+    m => m.platform === 'google' && /^gemini-[\d.]+-flash(?!-lite)/i.test(m.model_id),
+  )?.model_id;
+  const googleFlashLiteSibling = activeModels.find(
+    m => m.platform === 'google' && /^gemini-[\d.]+-flash-lite/i.test(m.model_id),
+  )?.model_id;
+
+  const isDeduplicatedGoogleAlias = (platform: string, modelId: string): boolean => {
+    if (platform !== 'google') return false;
+    if (modelId === 'gemini-flash-latest' && googleFlashSibling) return true;
+    if (modelId === 'gemini-flash-lite-latest' && googleFlashLiteSibling) return true;
+    return false;
+  };
+
+  const resolvePoolKeyForModel = (platform: string, modelId: string, endpointScope: string): string => {
+    if (platform === 'custom') return `custom::${endpointScope || 'default'}::${modelId}`;
+    if (platform === 'google') {
+      if (modelId === 'gemini-flash-latest' && googleFlashSibling) {
+        return `google::model::${googleFlashSibling}`;
+      }
+      if (modelId === 'gemini-flash-lite-latest' && googleFlashLiteSibling) {
+        return `google::model::${googleFlashLiteSibling}`;
+      }
+      return `google::model::${modelId}`;
+    }
+    if (PER_MODEL_BUDGET_PLATFORMS.has(platform)) {
+      return `${platform}::model::${modelId}`;
+    }
+    return inferQuotaPoolKey(platform as Platform, modelId);
+  };
+
+  // Index soonest future provider-reported reset headers and recent request timestamps.
+  const liveResetByPool = new Map<string, string>();
+  const liveResetByPlatform = new Map<string, string>();
+  for (const qs of getQuotaStateForKeys()) {
+    const iso = normalizeResetIso(qs.resetAt);
+    if (!iso || Date.parse(iso) <= now) continue;
+    const prevPool = liveResetByPool.get(qs.quotaPoolKey);
+    if (!prevPool || iso < prevPool) liveResetByPool.set(qs.quotaPoolKey, iso);
+    const prevPlat = liveResetByPlatform.get(qs.platform);
+    if (!prevPlat || iso < prevPlat) liveResetByPlatform.set(qs.platform, iso);
+  }
+
+  const ptStartMs = pacificMidnight(now, 0);
+  const dNow = new Date(now);
+  const utcStartMs = Date.UTC(dNow.getUTCFullYear(), dNow.getUTCMonth(), dNow.getUTCDate());
+  const rpdUsedByPlatform = new Map<string, number>();
+  const oldest24hByPlatform = new Map<string, number>();
+  const oldest5hByPlatform = new Map<string, number>();
+
+  for (const r of db.prepare(
+    `SELECT platform, created_at_ms FROM rate_limit_usage WHERE kind = 'request' AND created_at_ms > ?`,
+  ).all(now - TOKEN_USAGE_DAY_MS) as { platform: string; created_at_ms: number }[]) {
+    const prev24 = oldest24hByPlatform.get(r.platform);
+    if (prev24 === undefined || r.created_at_ms < prev24) oldest24hByPlatform.set(r.platform, r.created_at_ms);
+
+    if (r.created_at_ms > now - TOKEN_USAGE_FIVE_HOUR_MS) {
+      const prev5 = oldest5hByPlatform.get(r.platform);
+      if (prev5 === undefined || r.created_at_ms < prev5) oldest5hByPlatform.set(r.platform, r.created_at_ms);
+    }
+
+    const rpdCutoff = r.platform === 'google'
+      ? ptStartMs
+      : (UTC_DAILY_PLATFORMS.has(r.platform) || r.platform === 'electronhub')
+        ? utcStartMs
+        : r.platform === 'onomeo'
+          ? now - TOKEN_USAGE_FIVE_HOUR_MS
+          : now - TOKEN_USAGE_DAY_MS;
+    if (r.created_at_ms > rpdCutoff) {
+      rpdUsedByPlatform.set(r.platform, (rpdUsedByPlatform.get(r.platform) ?? 0) + 1);
+    }
+  }
+
   const modelBudgets = prelim.map(({ m, budget }) => {
     let resolvedBudget = budget;
     if (resolvedBudget === 0 && m.platform === 'custom' && m.endpoint_scope) {
@@ -624,6 +795,10 @@ fallbackRouter.get('/token-usage', (_req: Request, res: Response) => {
         resolvedBudget = Math.floor(cap / count) + (idx === 0 ? cap % count : 0);
       }
     }
+    const poolKey = resolvePoolKeyForModel(m.platform, m.model_id, m.endpoint_scope);
+    const { resetAt, resetCadence } = resolveResetSchedule(
+      m.platform, poolKey, now, liveResetByPool, liveResetByPlatform, oldest24hByPlatform, oldest5hByPlatform,
+    );
     return {
       modelDbId: m.model_db_id,
       displayName: m.display_name,
@@ -637,31 +812,37 @@ fallbackRouter.get('/token-usage', (_req: Request, res: Response) => {
       rpdLimit: m.rpd_limit,
       tpmLimit: m.tpm_limit,
       tpdLimit: m.tpd_limit,
+      resetAt,
+      resetCadence,
     };
   });
 
-  // Deduplicate shared provider quota pools (#1065) so models sharing a single
-  // platform allowance (e.g. Mistral, Cloudflare) are counted once instead of N×.
-  // Custom endpoints keep each model's already-apportioned budget.
+  // Deduplicate shared provider quota pools (#1065) while allowing per-model
+  // free-tier providers (e.g. Google Flash vs Gemma 4, Groq) to sum each
+  // independent model quota and still folding moving aliases together.
   interface TokenUsagePool {
     poolKey: string;
     platform: string;
     budget: number;
     used: number;
     modelCount: number;
+    resetAt: string | null;
+    resetCadence: ResetCadence;
   }
   const poolMap = new Map<string, TokenUsagePool>();
   for (let i = 0; i < modelBudgets.length; i++) {
     const mb = modelBudgets[i]!;
     const endpointScope = prelim[i]!.m.endpoint_scope;
-    const poolKey = mb.platform === 'custom'
-      ? `custom::${endpointScope || 'default'}::${mb.modelId}`
-      : inferQuotaPoolKey(mb.platform as Platform, mb.modelId);
+    const poolKey = resolvePoolKeyForModel(mb.platform, mb.modelId, endpointScope);
     const existing = poolMap.get(poolKey);
     if (existing) {
       existing.budget = Math.max(existing.budget, mb.budget);
       existing.used += mb.used;
       existing.modelCount += 1;
+      if (mb.resetAt && (!existing.resetAt || mb.resetAt < existing.resetAt)) {
+        existing.resetAt = mb.resetAt;
+        existing.resetCadence = mb.resetCadence;
+      }
     } else {
       poolMap.set(poolKey, {
         poolKey,
@@ -669,6 +850,8 @@ fallbackRouter.get('/token-usage', (_req: Request, res: Response) => {
         budget: mb.budget,
         used: mb.used,
         modelCount: 1,
+        resetAt: mb.resetAt,
+        resetCadence: mb.resetCadence,
       });
     }
   }
@@ -676,7 +859,78 @@ fallbackRouter.get('/token-usage', (_req: Request, res: Response) => {
     (a, b) => b.budget - a.budget || a.poolKey.localeCompare(b.poolKey),
   );
 
-  // Total budget counts each shared quota pool once (mirroring /api/free-tier).
+  // Aggregate per-provider summary (total accessible tokens, daily requests, and refresh schedule).
+  interface ProviderBudgetSummary {
+    platform: string;
+    budget: number;
+    used: number;
+    allUsed: number;
+    remaining: number;
+    modelCount: number;
+    unpublishedCount: number;
+    rpdUsed: number;
+    rpdLimit: number | null;
+    resetAt: string | null;
+    resetCadence: ResetCadence;
+    isSharedPool: boolean;
+  }
+  const providerMap = new Map<string, ProviderBudgetSummary>();
+  for (const p of pools) {
+    const existing = providerMap.get(p.platform);
+    const poolCappedUsed = p.budget > 0 ? Math.min(p.budget, p.used) : 0;
+    const isSharedPool = !PER_MODEL_BUDGET_PLATFORMS.has(p.platform);
+    if (existing) {
+      existing.budget += p.budget;
+      existing.used += poolCappedUsed;
+      if (p.resetAt && (!existing.resetAt || p.resetAt < existing.resetAt || (p.resetCadence === 'live_header' && existing.resetCadence !== 'live_header'))) {
+        existing.resetAt = p.resetAt;
+        existing.resetCadence = p.resetCadence;
+      }
+    } else {
+      providerMap.set(p.platform, {
+        platform: p.platform,
+        budget: p.budget,
+        used: poolCappedUsed,
+        allUsed: 0,
+        remaining: 0,
+        modelCount: 0,
+        unpublishedCount: 0,
+        rpdUsed: rpdUsedByPlatform.get(p.platform) ?? 0,
+        rpdLimit: null,
+        resetAt: p.resetAt,
+        resetCadence: p.resetCadence,
+        isSharedPool,
+      });
+    }
+  }
+  for (let i = 0; i < modelBudgets.length; i++) {
+    const mb = modelBudgets[i]!;
+    const raw = prelim[i]!.m;
+    const summary = providerMap.get(mb.platform);
+    if (!summary) continue;
+    summary.modelCount += 1;
+    summary.allUsed += mb.used;
+    if (mb.budget <= 0) summary.unpublishedCount += 1;
+    if (mb.rpdLimit != null && mb.rpdLimit > 0 && !isDeduplicatedGoogleAlias(mb.platform, mb.modelId)) {
+      const keys = mb.platform === 'custom' && raw.endpoint_scope
+        ? Math.max(1, customScopeKeyCount.get(raw.endpoint_scope) ?? 1)
+        : Math.max(1, keyCountMap.get(mb.platform) ?? 1);
+      const scaledRpd = mb.rpdLimit * keys;
+      if (summary.isSharedPool) {
+        summary.rpdLimit = Math.max(summary.rpdLimit ?? 0, scaledRpd);
+      } else {
+        summary.rpdLimit = (summary.rpdLimit ?? 0) + scaledRpd;
+      }
+    }
+  }
+  for (const summary of providerMap.values()) {
+    summary.remaining = Math.max(0, summary.budget - summary.used);
+  }
+  const providers = [...providerMap.values()].sort(
+    (a, b) => b.budget - a.budget || b.modelCount - a.modelCount || a.platform.localeCompare(b.platform),
+  );
+
+  // Total budget counts each independent model / shared pool once.
   const totalBudget = pools.reduce((s, p) => s + p.budget, 0);
   const totalUsed = modelBudgets.reduce((s, m) => s + m.used, 0);
   // cappedUsed only sums usage from pools that contribute to totalBudget (budget > 0)
@@ -686,8 +940,10 @@ fallbackRouter.get('/token-usage', (_req: Request, res: Response) => {
     totalBudget,
     totalUsed,
     cappedUsed,
+    monthlyResetAt: nextMonthUtcIso(now),
     models: modelBudgets,
     pools,
+    providers,
   });
 });
 

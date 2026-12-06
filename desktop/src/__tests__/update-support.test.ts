@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { updateSupport, updaterProxy } from '../update-support.js';
 
-const base = { isPackaged: true, execPath: '/Applications/FreeRouterAI.app/Contents/MacOS/FreeRouterAI', productName: 'FreeRouterAI' };
+const base = { isPackaged: true, execPath: '/Applications/FreeRouter.app/Contents/MacOS/FreeRouter', productName: 'FreeRouter' };
 
 describe('updateSupport', () => {
   it('leaves a dev build alone unless a test feed is configured', () => {
@@ -11,19 +11,19 @@ describe('updateSupport', () => {
 
   it('updates an installed mac app but not one running from the mounted dmg', () => {
     expect(updateSupport({ ...base, platform: 'darwin' })).toBeNull();
-    expect(updateSupport({ ...base, platform: 'darwin', execPath: '/Volumes/FreeRouterAI/FreeRouterAI.app/Contents/MacOS/FreeRouterAI' }))
+    expect(updateSupport({ ...base, platform: 'darwin', execPath: '/Volumes/FreeRouter/FreeRouter.app/Contents/MacOS/FreeRouter' }))
       .toEqual({ phase: 'unsupported', reason: 'package' });
   });
 
   it('updates the NSIS install on Windows but not the portable zip', () => {
-    const execPath = 'C:\\Users\\me\\AppData\\Local\\Programs\\FreeRouterAI\\FreeRouterAI.exe';
-    const installed = (file: string) => file.endsWith('Uninstall FreeRouterAI.exe');
+    const execPath = 'C:\\Users\\me\\AppData\\Local\\Programs\\FreeRouter\\FreeRouter.exe';
+    const installed = (file: string) => file.endsWith('Uninstall FreeRouter.exe');
     expect(updateSupport({ ...base, platform: 'win32', execPath }, installed)).toBeNull();
     expect(updateSupport({ ...base, platform: 'win32', execPath }, () => false)).toEqual({ phase: 'unsupported', reason: 'package' });
   });
 
   it('leaves a Microsoft Store install to the Store, whatever else is true', () => {
-    const execPath = 'C:\\Program Files\\WindowsApps\\SeifBob.FreeRouterAI_2.0.0.0_x64__6nczed04ys4da\\app\\FreeRouterAI.exe';
+    const execPath = 'C:\\Program Files\\WindowsApps\\Seif-Bob.FreeRouter_2.0.0.0_x64__6nczed04ys4da\\app\\FreeRouter.exe';
     expect(updateSupport({ ...base, platform: 'win32', execPath, windowsStore: true }, () => true))
       .toEqual({ phase: 'unsupported', reason: 'store' });
     expect(updateSupport({ ...base, platform: 'win32', execPath, windowsStore: true, feed: 'http://127.0.0.1:8099/' }))
@@ -31,8 +31,8 @@ describe('updateSupport', () => {
   });
 
   it('updates the AppImage on Linux and leaves deb/rpm to the package manager', () => {
-    expect(updateSupport({ ...base, platform: 'linux', execPath: '/tmp/.mount_x/freerouter-ai-desktop', appImage: '/home/me/FreeRouterAI.AppImage' })).toBeNull();
-    expect(updateSupport({ ...base, platform: 'linux', execPath: '/opt/FreeRouterAI/freerouter-ai-desktop' })).toEqual({ phase: 'unsupported', reason: 'package' });
+    expect(updateSupport({ ...base, platform: 'linux', execPath: '/tmp/.mount_x/freerouter-ai-desktop', appImage: '/home/me/FreeRouter.AppImage' })).toBeNull();
+    expect(updateSupport({ ...base, platform: 'linux', execPath: '/opt/FreeRouter/freerouter-ai-desktop' })).toEqual({ phase: 'unsupported', reason: 'package' });
   });
 });
 

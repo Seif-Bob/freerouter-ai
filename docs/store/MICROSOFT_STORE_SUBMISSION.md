@@ -1,6 +1,6 @@
-# Microsoft Store Submission Kit — FreeRouter AI
+# Microsoft Store Submission Kit — FreeRouter
 
-Everything in the repository (`desktop/assets/`, `desktop/store-assets/appx/`, packaging config, Privacy Policy, icons, and MSIX build workflow) is ready for **FreeRouter AI**.  
+Everything in the repository (`desktop/assets/`, `desktop/store-assets/appx/`, packaging config, Privacy Policy, icons, and MSIX build workflow) is ready for **FreeRouter**.  
 Because Microsoft requires legal developer identity verification and an initial Partner Center portal submission, only the two steps below require your Microsoft account.
 
 ---
@@ -13,7 +13,7 @@ Because Microsoft requires legal developer identity verification and an initial 
 2. Rename `freellmapi` to **`freerouter-ai`**.
 3. Update your local git remote:
    ```bash
-   git remote set-url origin https://github.com/Seif-Bob/freerouter-ai.git
+   git remote set-url origin git@github.com:Seif-Bob/freerouter-ai.git
    ```
 
 > **Note:** GitHub automatically forwards old `Seif-Bob/freellmapi` URLs, and `.github/workflows/docker.yml` uses `${{ github.repository }}` dynamically, so Docker images will publish automatically to `ghcr.io/seif-bob/freerouter-ai`.
@@ -23,31 +23,29 @@ Because Microsoft requires legal developer identity verification and an initial 
 1. Go to [Microsoft Partner Center](https://partner.microsoft.com/dashboard) and sign in with your Microsoft account.
 2. Enroll in the **Windows & Xbox** developer program as an **Individual** (one-time individual registration; Microsoft eliminated the individual Store onboarding fee in supported regions).
 3. Select **Apps and games → + New product → MSIX or PWA app**.
-4. Check availability and reserve the app name **`FreeRouter AI`** (or another available variant if taken — remember to match `displayName` in `desktop/electron-builder.yml`).
+4. Check availability and reserve the app name **`FreeRouter`** (matching `displayName` in `desktop/electron-builder.yml`).
 
-### 3. Copy Your 4 Product Identity Values
+### 3. Product Identity Values (Configured)
 
-In Partner Center, open **Product Management → Product Identity** for your newly reserved app and copy these four non-secret values:
+In Partner Center, **Product Management → Product Identity** for **FreeRouter** (`https://apps.microsoft.com/detail/9NXLPN85KVTD`):
 
-| Partner Center field | Example format | Where it goes |
+| Partner Center field | Configured value | Where it goes |
 |---|---|---|
-| **Store Product ID** (`Store ID` / URL `/detail/<ID>`) | `9N...` (12 chars) | GitHub repo Variable **`MSSTORE_APP_ID`** + `desktop/src/updater.ts` fallback if desired |
-| **Package/Identity/Name** | `12345SeifBob.FreeRouterAI` | `desktop/electron-builder.yml` → `appx.identityName` |
-| **Package/Identity/Publisher** | `CN=XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX` | `desktop/electron-builder.yml` → `appx.publisher` |
-| **Package/Properties/PublisherDisplayName** | Your verified Microsoft publisher display name | `desktop/electron-builder.yml` → `appx.publisherDisplayName` |
+| **Store Product ID** (`Store ID` / URL `/detail/<ID>`) | `9NXLPN85KVTD` | GitHub repo Variable **`MSSTORE_APP_ID`** + `desktop/src/updater.ts` / `client/src/lib/updates.ts` |
+| **Package/Identity/Name** | `Seif-Bob.FreeRouter` | `desktop/electron-builder.yml` → `appx.identityName` |
+| **Package/Identity/Publisher** | `CN=9D2D10EF-68C2-4CAC-AAA1-6DE81F4E203B` | `desktop/electron-builder.yml` → `appx.publisher` |
+| **Package/Properties/PublisherDisplayName** | `Seif-Bob` | `desktop/electron-builder.yml` → `appx.publisherDisplayName` |
 
-Update those 3 lines in `desktop/electron-builder.yml`:
+Configured in `desktop/electron-builder.yml`:
 
 ```yaml
 appx:
-  identityName: <YOUR_PACKAGE_IDENTITY_NAME>
-  publisher: <YOUR_CN_PUBLISHER_GUID>
-  publisherDisplayName: <YOUR_PUBLISHER_DISPLAY_NAME>
-  applicationId: FreeRouterAI
-  displayName: FreeRouter AI
+  identityName: Seif-Bob.FreeRouter
+  publisher: CN=9D2D10EF-68C2-4CAC-AAA1-6DE81F4E203B
+  publisherDisplayName: Seif-Bob
+  applicationId: FreeRouter
+  displayName: FreeRouter
 ```
-
-Commit and push that update before tagging `v2.0.0`!
 
 ---
 
@@ -61,8 +59,8 @@ Microsoft Partner Center requires your **very first submission** for a new app t
    git push origin v2.0.0
    ```
 2. Wait for the **Desktop release** workflow (`desktop-release.yml`) to complete on `v2.0.0`.
-3. Open the workflow run summary → **Artifacts** → download **`windows-store-package`** and extract `FreeRouterAI-Store-2.0.0.msix`.
-4. Upload `FreeRouterAI-Store-2.0.0.msix` on your Partner Center submission's **Packages** page (Windows 10/11 Desktop x64).
+3. Open the workflow run summary → **Artifacts** → download **`windows-store-package`** and extract `FreeRouter-Store-2.0.0.msix`.
+4. Upload `FreeRouter-Store-2.0.0.msix` on your Partner Center submission's **Packages** page (Windows 10/11 Desktop x64).
 
 ---
 
@@ -92,7 +90,7 @@ Microsoft Partner Center requires your **very first submission** for a new app t
 
 - **Product Name:**
   ```text
-  FreeRouter AI
+  FreeRouter
   ```
 
 - **Short Description (under 150 chars):**
@@ -102,7 +100,7 @@ Microsoft Partner Center requires your **very first submission** for a new app t
 
 - **Full Description:**
   ```text
-  FreeRouter AI turns scattered free-tier AI provider accounts into one fast, reliable local gateway. Point any OpenAI- or Anthropic-compatible coding agent, chat UI, or script at http://127.0.0.1:31415 and route across dozens of providers with encrypted local key storage, smart model ranking, and automatic rate-limit failover.
+  FreeRouter turns scattered free-tier AI provider accounts into one fast, reliable local gateway. Point any OpenAI- or Anthropic-compatible coding agent, chat UI, or script at http://127.0.0.1:31415 and route across dozens of providers with encrypted local key storage, smart model ranking, and automatic rate-limit failover.
 
   KEY FEATURES
   • Unified Local API Gateway: Exposes OpenAI-compatible (/v1) and Anthropic-compatible endpoints locally on your machine.
@@ -113,12 +111,12 @@ Microsoft Partner Center requires your **very first submission** for a new app t
   • System Tray Companion: Lightweight background router with quick copy actions, LAN sharing toggle (off by default), and automatic pre-update backups.
 
   PRIVACY & LOCAL CONTROL
-  FreeRouter AI runs 100% locally on loopback by default. Your API keys and prompts never pass through publisher servers.
+  FreeRouter runs 100% locally on loopback by default. Your API keys and prompts never pass through publisher servers.
   ```
 
 - **Release Notes (What's New in 2.0.0):**
   ```text
-  • Rebranded as FreeRouter AI with new vector iconography and dedicated data directory.
+  • Rebranded as FreeRouter with new vector iconography and dedicated data directory.
   • Added Decision orchestrator calibration, Fusion mode, and accurate shared-pool token budget tracking.
   • Added direct live model discovery opt-in and extended cloud provider support.
   ```
@@ -139,13 +137,13 @@ Microsoft Partner Center requires your **very first submission** for a new app t
 Partner Center will prompt you to justify why the MSIX uses the `runFullTrust` capability (automatically added for packaged Electron Desktop Bridge apps). Paste this exact explanation:
 
 ```text
-FreeRouter AI is an open-source Electron desktop application for developers that bundles a local Node.js HTTP proxy daemon and native SQLite (better-sqlite3) database engine. Full-trust desktop execution is required to:
+FreeRouter is an open-source Electron desktop application for developers that bundles a local Node.js HTTP proxy daemon and native SQLite (better-sqlite3) database engine. Full-trust desktop execution is required to:
 1. Bind a loopback HTTP server (127.0.0.1:31415) so local IDE extensions, CLI coding tools, and developer scripts can communicate with the gateway over localhost.
-2. Read and write the user's encrypted SQLite credential vault and local configuration files inside the app's %APPDATA%\FreeRouterAI user data directory.
+2. Read and write the user's encrypted SQLite credential vault and local configuration files inside the app's %APPDATA%\FreeRouter user data directory.
 3. Support optional auto-launch at Windows sign-in and write local tool configuration files when the user explicitly clicks "Connect" for supported coding agents.
 ```
 
-> **Note for reviewers:** Note in the *Notes for certification* box that `FreeRouter AI` operates offline-ready at launch (local dashboard at `http://127.0.0.1:31415`), requires no account creation to open the app, and only contacts external AI APIs when the user adds their own provider API keys or sends a prompt.
+> **Note for reviewers:** Note in the *Notes for certification* box that `FreeRouter` operates offline-ready at launch (local dashboard at `http://127.0.0.1:31415`), requires no account creation to open the app, and only contacts external AI APIs when the user adds their own provider API keys or sends a prompt.
 
 ### Screenshots to Capture & Upload
 Capture at `1280×800` or higher PNGs from your running Windows desktop app:
@@ -174,7 +172,7 @@ After your first manual submission passes certification:
      - `MSSTORE_SELLER_ID`
      - `MSSTORE_CLIENT_ID`
      - `MSSTORE_CLIENT_SECRET`
-   - Under **Variables**, create these 2 repository variables:
-     - `MSSTORE_APP_ID` = `<your Partner Center Store Product ID>`
+   - Under **Variables**, ensure these 2 repository variables are set:
+     - `MSSTORE_APP_ID` = `9NXLPN85KVTD`
      - `MSSTORE_SUBMIT` = `draft` (uploads each tagged MSIX as a draft for you to review & click Submit) or `auto` (automatically submits each tagged release for Store certification)
 3. Going forward, every push of a `v*` tag triggers `desktop-release.yml`'s **Submit to Microsoft Store** job automatically, and `msstore-catchup.yml` checks every 3 hours so no release is dropped while a prior version is in certification.

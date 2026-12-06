@@ -1,5 +1,5 @@
-appId: com.seifbob.freerouterai
-productName: FreeRouterAI
+appId: com.seifbob.freerouter
+productName: FreeRouter
 copyright: Copyright © 2026 Seif-Bob (based on FreeLLMAPI, MIT License)
 directories:
   output: dist-electron
@@ -94,11 +94,11 @@ win:
 # store-assets/appx (the store build points buildResources there, because
 # build/ here is compiled app code).
 appx:
-  identityName: SeifBob.FreeRouterAI
-  publisher: CN=00000000-0000-0000-0000-000000000000
+  identityName: Seif-Bob.FreeRouter
+  publisher: CN=9D2D10EF-68C2-4CAC-AAA1-6DE81F4E203B
   publisherDisplayName: Seif-Bob
-  applicationId: FreeRouterAI
-  displayName: FreeRouter AI
+  applicationId: FreeRouter
+  displayName: FreeRouter
   backgroundColor: transparent
   languages:
     - en-US
@@ -127,7 +127,7 @@ linux:
       arch:
         - x64
 nsis:
-  # electron-builder's default NSIS name has spaces ("FreeRouterAI Setup x.y.z.exe")
+  # electron-builder's default NSIS name has spaces ("FreeRouter Setup x.y.z.exe")
   # and latest.yml records it with dashes, while GitHub stores the upload with
   # dots — so the updater asked for a file the release did not have. A name with
   # no spaces is the same string in all three places.

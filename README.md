@@ -1,6 +1,6 @@
 <div align="center">
 
-# FreeRouter AI
+# FreeRouter
 
 **Unified local AI gateway across 87+ free LLM providers and custom OpenAI-compatible endpoints.**
 
@@ -21,14 +21,14 @@ Aggregate free tiers from dozens of providers, plus custom OpenAI-compatible cha
   <a href="docs/en/install/01-install.md#docker-compose"><img src="repo-assets/badges/docker.svg" height="48" alt="Self-host with Docker"></a>
 </p>
 
-![FreeRouter AI dashboard — Models page with the monthly token budget](repo-assets/github-hero.png)
+![FreeRouter dashboard — Models page with the monthly token budget](repo-assets/github-hero.png)
 
 </div>
 
 ---
 
 > [!NOTE]
-> **Independent Community Distribution:** **FreeRouter AI** is an independent desktop & router distribution forked from [`tashfeenahmed/freellmapi`](https://github.com/tashfeenahmed/freellmapi) (MIT License preserved), published under its own identity (`Seif-Bob/freerouter-ai`, local data folder `FreeRouterAI`) with local enhancements:
+> **Independent Community Distribution:** **FreeRouter** is an independent desktop & router distribution forked from [`tashfeenahmed/freellmapi`](https://github.com/tashfeenahmed/freellmapi) (MIT License preserved), published under its own identity (`Seif-Bob/freerouter-ai`, local data folder `FreeRouter`) with local enhancements:
 > 1. **Accurate pool budgets:** Deduplicates shared-pool token budgets and excludes non-token units (`chars`, `credits`, etc.) in `/api/fallback/token-usage` and the dashboard budget bar.
 > 2. **Opt-in direct live model discovery:** Supports `DIRECT_MODEL_DISCOVERY=true` and `npm run scan:models -w server` (`--dry-run`, `--platform`, `--db`) with free-only safety filters, without modifying or bypassing `api.freellmapi.co` catalog license/signature checks.
 > 3. **Additional cloud providers:** Adds `vercel`, `nous`, `tokenharbor`, and `hetzner`.
@@ -182,11 +182,11 @@ Everything else — Docker Compose, local development, declarative startup confi
 
 A native menu-bar app lives in [`desktop/`](./desktop): the entire router + dashboard running locally from your tray, with a glass popover showing live request stats.
 
-![FreeRouter AI desktop app](repo-assets/desktop.png)
+![FreeRouter desktop app](repo-assets/desktop.png)
 
 **[Download from Releases](https://github.com/Seif-Bob/freerouter-ai/releases/latest)** — the macOS `.dmg` and the Windows `.exe` installer are attached to every release. On Windows, once Store publishing is enabled ([Microsoft Store setup guide](docs/store/MICROSOFT_STORE_SUBMISSION.md)), the Store version is signed by Microsoft so Smart App Control does not block it, and the Store keeps it updated. No account or password to set up: the only credential you need is the unified API key from the tray popover. Build-from-source steps and where your data lives: [docs/en/install/01-install.md#desktop-app](docs/en/install/01-install.md#desktop-app).
 
-**Windows without the Store:** open the [latest release](https://github.com/Seif-Bob/freerouter-ai/releases/latest) and download `FreeRouterAI-Setup-<version>.exe` (installer, updates itself) or `FreeRouterAI-<version>-win.zip` (portable: unzip and run `FreeRouterAI.exe`). Both are unsigned, so Windows SmartScreen or Defender may warn you. Check the file's SHA-256 hash before you run or restore it: see [Windows security warnings and download verification](docs/en/install/04-windows-warnings.md). Smart App Control has no per-app exception: if it blocks them, use the Store build or [Docker](docs/en/install/01-install.md#docker-compose) instead.
+**Windows without the Store:** open the [latest release](https://github.com/Seif-Bob/freerouter-ai/releases/latest) and download `FreeRouter-Setup-<version>.exe` (installer, updates itself) or `FreeRouter-<version>-win.zip` (portable: unzip and run `FreeRouter.exe`). Both are unsigned, so Windows SmartScreen or Defender may warn you. Check the file's SHA-256 hash before you run or restore it: see [Windows security warnings and download verification](docs/en/install/04-windows-warnings.md). Smart App Control has no per-app exception: if it blocks them, use the Store build or [Docker](docs/en/install/01-install.md#docker-compose) instead.
 
 For macOS 12 Monterey or later, choose **arm64 (Apple Silicon)** or **x64 (Intel)**. Both Mac builds also include a ZIP download.
 

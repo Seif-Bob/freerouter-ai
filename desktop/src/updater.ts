@@ -22,11 +22,11 @@ export type { UpdateState };
 const { autoUpdater } = electronUpdater;
 
 const RELEASES_URL = 'https://github.com/Seif-Bob/freerouter-ai/releases/latest';
-const STORE_PRODUCT_ID = (process.env.MSSTORE_APP_ID ?? '').trim();
+const STORE_PRODUCT_ID = (process.env.MSSTORE_APP_ID ?? '9NXLPN85KVTD').trim();
 // The Store's own page for this app: Store installs get their updates there.
 const STORE_URL = STORE_PRODUCT_ID
   ? `ms-windows-store://pdp/?productid=${STORE_PRODUCT_ID}`
-  : 'ms-windows-store://search/?query=FreeRouter%20AI';
+  : 'ms-windows-store://search/?query=FreeRouter';
 const BACKGROUND_INTERVAL_MS = 6 * 60 * 60 * 1000;
 const FIRST_BACKGROUND_CHECK_MS = 60 * 1000;
 

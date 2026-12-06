@@ -21,8 +21,8 @@ const DEFAULT_PORT = 31415;
 // Lean posture: one instance, menu-bar only. GPU stays ON — vibrancy
 // (the popover/dashboard glass) needs GPU compositing; with hardware
 // acceleration disabled, transparent windows render an opaque white.
-app.setName('FreeRouterAI');
-app.setPath('userData', path.join(app.getPath('appData'), 'FreeRouterAI'));
+app.setName('FreeRouter');
+app.setPath('userData', path.join(app.getPath('appData'), 'FreeRouter'));
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
@@ -192,7 +192,7 @@ if (!app.requestSingleInstanceLock()) {
         defaultId: 1,
         cancelId: 1,
         title: 'Allow LAN access',
-        message: 'Expose FreeRouter AI to your local network?',
+        message: 'Expose FreeRouter to your local network?',
         detail:
           'The server will bind to 0.0.0.0 so other devices (Tailscale, VMs, ' +
           'phones on your Wi-Fi) can reach it at http://<this-machine-ip>:' +
@@ -231,15 +231,15 @@ if (!app.requestSingleInstanceLock()) {
 
     const choice = dialog.showMessageBoxSync({
       type: 'info',
-      title: 'FreeRouter AI has no menu-bar icon',
-      message: 'macOS is not showing the FreeRouter AI menu-bar icon.',
+      title: 'FreeRouter has no menu-bar icon',
+      message: 'macOS is not showing the FreeRouter menu-bar icon.',
       detail:
         'The app and its API are running normally, but the icon everything else ' +
         'hangs off is not being drawn, so there is nothing to click.\n\n' +
-        'To bring it back: System Settings > Menu Bar, find FreeRouter AI and set it ' +
+        'To bring it back: System Settings > Menu Bar, find FreeRouter and set it ' +
         'to Allow. On a Mac with a notch, quitting a few other menu-bar apps can ' +
         'also free up the room it needs.\n\n' +
-        'Until then, relaunching FreeRouter AI from Finder opens the dashboard.',
+        'Until then, relaunching FreeRouter from Finder opens the dashboard.',
       buttons: ['Open Dashboard', 'Continue in Background'],
       defaultId: 0,
       cancelId: 1,
@@ -336,7 +336,7 @@ if (!app.requestSingleInstanceLock()) {
       } catch (err) {
         console.warn('[desktop] could not create the tray icon:', err);
       }
-      console.log(`[desktop] FreeRouter AI running on http://${host}:${port}${cfg.lanAccess ? ' (LAN access enabled)' : ''}`);
+      console.log(`[desktop] FreeRouter running on http://${host}:${port}${cfg.lanAccess ? ' (LAN access enabled)' : ''}`);
       // A tray that macOS refuses to draw still constructs cleanly, so the only
       // way to notice is to look at where the item landed (#807).
       if (tray && process.platform === 'darwin') {
@@ -393,7 +393,7 @@ if (!app.requestSingleInstanceLock()) {
       }
     } catch (err: any) {
       dialog.showErrorBox(
-        'FreeRouter AI failed to start',
+        'FreeRouter failed to start',
         err?.message ?? String(err),
       );
       app.quit();

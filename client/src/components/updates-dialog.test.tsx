@@ -87,7 +87,7 @@ describe('desktop update checks', () => {
     expect(document.body.textContent).toContain('Updates come from the Microsoft Store')
     expect(document.body.textContent).toContain('It installs a second app with separate data.')
     expect(document.body.textContent).not.toContain('Update available')
-    expect(document.querySelector('a[href="https://apps.microsoft.com/search?query=FreeRouter+AI"]')?.textContent).toContain('Open Store')
+    expect(document.querySelector('a[href="https://apps.microsoft.com/detail/9NXLPN85KVTD"]')?.textContent).toContain('Open Store')
     expect(document.querySelector('a[href="https://github.com/Seif-Bob/freerouter-ai/releases/latest"]')).toBeNull()
     // The pill this switch controls never shows in a Store build.
     expect(document.body.textContent).not.toContain('Automatic update check')

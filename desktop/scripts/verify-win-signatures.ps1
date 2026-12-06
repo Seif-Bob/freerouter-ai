@@ -2,10 +2,10 @@
 # when Windows code signing is enabled in .github/workflows/desktop-release.yml.
 #
 # Checks:
-#   1. FreeRouterAI-Setup-*.exe (the NSIS installer)
-#   2. win-unpacked/FreeRouterAI.exe (the packaged app executable)
-#   3. FreeRouterAI.exe extracted from FreeRouterAI-*-win.zip (portable download)
-#   4. The installed FreeRouterAI.exe and Uninstall FreeRouterAI.exe placed by the
+#   1. FreeRouter-Setup-*.exe (the NSIS installer)
+#   2. win-unpacked/FreeRouter.exe (the packaged app executable)
+#   3. FreeRouter.exe extracted from FreeRouter-*-win.zip (portable download)
+#   4. The installed FreeRouter.exe and Uninstall FreeRouter.exe placed by the
 #      NSIS installer during the smoke test (proving the embedded binaries and
 #      uninstaller are all validly signed)
 #   5. resources/app-update.yml carries publisherName matching the certificate
@@ -75,37 +75,37 @@ function Assert-Signed([string]$FilePath, [string]$Label) {
 }
 
 # 1. NSIS installer
-$setup = Get-ChildItem -Path $Dist -Filter 'FreeRouterAI-Setup-*.exe' | Select-Object -First 1
-if (-not $setup) { throw "No FreeRouterAI-Setup-*.exe found in $Dist" }
+$setup = Get-ChildItem -Path $Dist -Filter 'FreeRouter-Setup-*.exe' | Select-Object -First 1
+if (-not $setup) { throw "No FreeRouter-Setup-*.exe found in $Dist" }
 Assert-Signed -FilePath $setup.FullName -Label 'NSIS installer'
 
 # 2. Unpacked app exe
-$unpackedExe = Join-Path $Dist 'win-unpacked\FreeRouterAI.exe'
+$unpackedExe = Join-Path $Dist 'win-unpacked\FreeRouter.exe'
 Assert-Signed -FilePath $unpackedExe -Label 'unpacked app exe'
 
 # 3. Portable zip app exe
-$zip = Get-ChildItem -Path $Dist -Filter 'FreeRouterAI-*-win.zip' | Select-Object -First 1
-if (-not $zip) { throw "No FreeRouterAI-*-win.zip found in $Dist" }
+$zip = Get-ChildItem -Path $Dist -Filter 'FreeRouter-*-win.zip' | Select-Object -First 1
+if (-not $zip) { throw "No FreeRouter-*-win.zip found in $Dist" }
 $zipTemp = Join-Path $env:RUNNER_TEMP 'verify-win-zip'
 if (Test-Path $zipTemp) { Remove-Item -Recurse -Force $zipTemp }
 Expand-Archive -Path $zip.FullName -DestinationPath $zipTemp -Force
 try {
-  $zipExe = Get-ChildItem -Path $zipTemp -Recurse -Filter 'FreeRouterAI.exe' | Select-Object -First 1
-  if (-not $zipExe) { throw "FreeRouterAI.exe not found inside $($zip.Name)" }
+  $zipExe = Get-ChildItem -Path $zipTemp -Recurse -Filter 'FreeRouter.exe' | Select-Object -First 1
+  if (-not $zipExe) { throw "FreeRouter.exe not found inside $($zip.Name)" }
   Assert-Signed -FilePath $zipExe.FullName -Label "portable zip app exe ($($zip.Name))"
 } finally {
   if (Test-Path $zipTemp) { Remove-Item -Recurse -Force $zipTemp }
 }
 
 # 4. Installed app exe and NSIS uninstaller (placed by smoke-win-gpu-sandbox.ps1)
-$installedExe = Get-ChildItem -Path (Join-Path $env:LOCALAPPDATA 'Programs') -Recurse -Filter 'FreeRouterAI.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+$installedExe = Get-ChildItem -Path (Join-Path $env:LOCALAPPDATA 'Programs') -Recurse -Filter 'FreeRouter.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
 if (-not $installedExe) {
-  throw 'Installed FreeRouterAI.exe not found under %LOCALAPPDATA%\Programs (run smoke-win-gpu-sandbox.ps1 first)'
+  throw 'Installed FreeRouter.exe not found under %LOCALAPPDATA%\Programs (run smoke-win-gpu-sandbox.ps1 first)'
 }
 $installDir = $installedExe.DirectoryName
 Assert-Signed -FilePath $installedExe.FullName -Label 'installed app exe'
 
-$uninstallerExe = Join-Path $installDir 'Uninstall FreeRouterAI.exe'
+$uninstallerExe = Join-Path $installDir 'Uninstall FreeRouter.exe'
 Assert-Signed -FilePath $uninstallerExe -Label 'installed NSIS uninstaller'
 
 # 5. app-update.yml carries publisherName so electron-updater enforces signature checks

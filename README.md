@@ -1,46 +1,38 @@
 <div align="center">
 
-# FreeLLMAPI
+# FreeRouter AI
 
-**10.1 billion tokens per month.  87 free LLM providers. 1,313 free model endpoints. One OpenAI-compatible endpoint.**
+**Unified local AI gateway across 87+ free LLM providers and custom OpenAI-compatible endpoints.**
 
-Aggregate free tiers from dozens of providers, plus custom OpenAI-compatible chat, embedding, image, and audio endpoints, behind a single `/v1` API. Keys are stored encrypted. A router picks the best available model for each request, falls over to the next provider when one is rate-limited, and tracks per-key usage so you stay under every free-tier cap.
+Aggregate free tiers from dozens of providers, plus custom OpenAI-compatible chat, embedding, image, and audio endpoints, behind a single `/v1` API. Keys are stored encrypted locally. A router picks the best available model for each request, falls over to the next provider when one is rate-limited, and tracks per-key usage so you stay under every free-tier cap.
 
-[![CI](https://github.com/tashfeenahmed/freellmapi/actions/workflows/ci.yml/badge.svg)](https://github.com/tashfeenahmed/freellmapi/actions/workflows/ci.yml)
-[![GitHub stars](https://img.shields.io/github/stars/tashfeenahmed/freellmapi?style=flat&logo=github&color=yellow)](https://github.com/tashfeenahmed/freellmapi/stargazers)
+[![CI](https://github.com/Seif-Bob/freerouter-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/Seif-Bob/freerouter-ai/actions/workflows/ci.yml)
+[![GitHub stars](https://img.shields.io/github/stars/Seif-Bob/freerouter-ai?style=flat&logo=github&color=yellow)](https://github.com/Seif-Bob/freerouter-ai/stargazers)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](#contributing)
-[![Docker image](https://img.shields.io/badge/ghcr.io-freellmapi-2496ED?logo=docker&logoColor=white)](https://github.com/tashfeenahmed/freellmapi/pkgs/container/freellmapi)
-[![Ask DeepWiki](https://img.shields.io/badge/DeepWiki-Ask-blue)](https://deepwiki.com/tashfeenahmed/freellmapi)
+[![Docker image](https://img.shields.io/badge/ghcr.io-freerouter--ai-2496ED?logo=docker&logoColor=white)](https://github.com/Seif-Bob/freerouter-ai/pkgs/container/freerouter-ai)
 
-**[freellmapi.co](https://freellmapi.co/?utm_source=github&utm_medium=readme&utm_campaign=repository&utm_content=readme_top)** · browse the full catalog: 736 model families, 1,313 free endpoints
-
-**English** · [Português (Brasil)](README.pt-BR.md) · [Türkçe](README.tr.md) · [简体中文](README.zh-cn.md) · [Русский](README.ru.md) · [O'zbekcha](README.uz.md) · [한국어](README.ko.md) · [日本語](README.ja.md)
+**English** · [Microsoft Store Guide](docs/store/MICROSOFT_STORE_SUBMISSION.md) · [Privacy Policy](docs/store/PRIVACY_POLICY.md) · [Português (Brasil)](README.pt-BR.md) · [Türkçe](README.tr.md) · [简体中文](README.zh-cn.md) · [Русский](README.ru.md) · [O'zbekcha](README.uz.md) · [한국어](README.ko.md) · [日本語](README.ja.md)
 
 <p align="center">
-  <a href="https://github.com/tashfeenahmed/freellmapi/releases/latest"><img src="repo-assets/badges/macos.svg" height="48" alt="Download for macOS"></a>
-  <a href="https://apps.microsoft.com/detail/9PBN6G8K2B7F"><img src="repo-assets/badges/microsoft-store.svg" height="48" alt="Get it from Microsoft Store"></a>
-  <a href="https://github.com/tashfeenahmed/freellmapi/releases/latest"><img src="repo-assets/badges/windows.svg" height="48" alt="Download for Windows"></a>
+  <a href="https://github.com/Seif-Bob/freerouter-ai/releases/latest"><img src="repo-assets/badges/macos.svg" height="48" alt="Download for macOS"></a>
+  <a href="docs/store/MICROSOFT_STORE_SUBMISSION.md"><img src="repo-assets/badges/microsoft-store.svg" height="48" alt="Microsoft Store submission guide"></a>
+  <a href="https://github.com/Seif-Bob/freerouter-ai/releases/latest"><img src="repo-assets/badges/windows.svg" height="48" alt="Download for Windows"></a>
   <a href="docs/en/install/01-install.md#docker-compose"><img src="repo-assets/badges/docker.svg" height="48" alt="Self-host with Docker"></a>
-  <a href="https://play.google.com/store/apps/details?id=co.freellmapi.app"><img src="repo-assets/badges/play-store.svg" height="48" alt="Get it on Google Play"></a>
-  <a href="https://apps.apple.com/app/id6804648934"><img src="repo-assets/badges/app-store.svg" height="48" alt="Download on the App Store"></a>
 </p>
 
-![FreeLLMAPI dashboard — Models page with the monthly token budget](repo-assets/github-hero.png)
-
-
-Your router updates its own model catalog from a signed feed: new free models, quota changes, and compatibility fixes land without a `git pull`. Free installs get the monthly snapshot, so a model reaches them 30 days after it joins the live feed; premium routers get it the same day.
-**[Go live at freellmapi.co](https://freellmapi.co/?utm_source=github&utm_medium=readme&utm_campaign=premium&utm_content=readme_top#pricing)** ($19/yr, cancel anytime).
+![FreeRouter AI dashboard — Models page with the monthly token budget](repo-assets/github-hero.png)
 
 </div>
 
 ---
 
 > [!NOTE]
-> **Community Fork Notice:** This is a community fork of [`tashfeenahmed/freellmapi`](https://github.com/tashfeenahmed/freellmapi) (MIT License preserved) with local enhancements:
+> **Independent Community Distribution:** **FreeRouter AI** is an independent desktop & router distribution forked from [`tashfeenahmed/freellmapi`](https://github.com/tashfeenahmed/freellmapi) (MIT License preserved), published under its own identity (`Seif-Bob/freerouter-ai`, local data folder `FreeRouterAI`) with local enhancements:
 > 1. **Accurate pool budgets:** Deduplicates shared-pool token budgets and excludes non-token units (`chars`, `credits`, etc.) in `/api/fallback/token-usage` and the dashboard budget bar.
 > 2. **Opt-in direct live model discovery:** Supports `DIRECT_MODEL_DISCOVERY=true` and `npm run scan:models -w server` (`--dry-run`, `--platform`, `--db`) with free-only safety filters, without modifying or bypassing `api.freellmapi.co` catalog license/signature checks.
 > 3. **Additional cloud providers:** Adds `vercel`, `nous`, `tokenharbor`, and `hetzner`.
+> 4. **Microsoft Store packaging kit:** See [Microsoft Store Submission Guide](docs/store/MICROSOFT_STORE_SUBMISSION.md) and [Privacy Policy](docs/store/PRIVACY_POLICY.md).
 
 ## Contents
 
@@ -182,7 +174,7 @@ Open http://localhost:3001, add your provider keys on the **Keys** page, reorder
 
 The first visit creates the dashboard account. The default install publishes the port only on this machine (`127.0.0.1`), so a browser on this machine creates the account with no code. If the port is open to your LAN (`HOST_BIND=0.0.0.0`), you use plain `docker run`, or a reverse proxy is in front, the form asks for a one-time setup code. The server prints it to its log at startup: read it with `docker compose logs freellmapi`. An earlier install keeps its old `docker-compose.yml` and asks for the code until that file is updated.
 
-On Windows, the easiest path is the desktop app from the **[Microsoft Store](https://apps.microsoft.com/detail/9PBN6G8K2B7F)**: it is signed (so Smart App Control lets it run) and updates itself. The `.exe` installer on [Releases](https://github.com/tashfeenahmed/freellmapi/releases/latest) is the same app, unsigned (below). On Android, see the experimental [Termux guide](docs/en/install/02-android-termux.md).
+On Windows, once published you can install the desktop app from the Microsoft Store ([submission setup guide](docs/store/MICROSOFT_STORE_SUBMISSION.md)): it is signed (so Smart App Control lets it run) and updates itself. The `.exe` installer on [Releases](https://github.com/Seif-Bob/freerouter-ai/releases/latest) is the same app, unsigned (below). On Android, see the experimental [Termux guide](docs/en/install/02-android-termux.md).
 
 Everything else — Docker Compose, local development, declarative startup config, production builds, LAN access, and backups — is in **[docs/en/install/01-install.md](docs/en/install/01-install.md)**.
 
@@ -190,11 +182,11 @@ Everything else — Docker Compose, local development, declarative startup confi
 
 A native menu-bar app lives in [`desktop/`](./desktop): the entire router + dashboard running locally from your tray, with a glass popover showing live request stats.
 
-![FreeLLMAPI desktop app](repo-assets/desktop.png)
+![FreeRouter AI desktop app](repo-assets/desktop.png)
 
-**[Download from Releases](https://github.com/tashfeenahmed/freellmapi/releases/latest)** — the macOS `.dmg` and the Windows `.exe` installer are attached to every release. On Windows, prefer the **[Microsoft Store](https://apps.microsoft.com/detail/9PBN6G8K2B7F)** version: it is signed, so Smart App Control does not block it, and the Store keeps it updated. No account or password to set up: the only credential you need is the unified API key from the tray popover. Build-from-source steps and where your data lives: [docs/en/install/01-install.md#desktop-app](docs/en/install/01-install.md#desktop-app).
+**[Download from Releases](https://github.com/Seif-Bob/freerouter-ai/releases/latest)** — the macOS `.dmg` and the Windows `.exe` installer are attached to every release. On Windows, once Store publishing is enabled ([Microsoft Store setup guide](docs/store/MICROSOFT_STORE_SUBMISSION.md)), the Store version is signed by Microsoft so Smart App Control does not block it, and the Store keeps it updated. No account or password to set up: the only credential you need is the unified API key from the tray popover. Build-from-source steps and where your data lives: [docs/en/install/01-install.md#desktop-app](docs/en/install/01-install.md#desktop-app).
 
-**Windows without the Store:** if the Store won't install it (for example "Something went wrong"), open the [latest release](https://github.com/tashfeenahmed/freellmapi/releases/latest) and download `FreeLLMAPI-Setup-<version>.exe` (installer, updates itself) or `FreeLLMAPI-<version>-win.zip` (portable: unzip and run `FreeLLMAPI.exe`). Both are unsigned, so Windows SmartScreen or Defender may warn you. Check the file's SHA-256 hash before you run or restore it: see [Windows security warnings and download verification](docs/en/install/04-windows-warnings.md). Smart App Control has no per-app exception: if it blocks them, use the Store build or [Docker](docs/en/install/01-install.md#docker-compose) instead.
+**Windows without the Store:** open the [latest release](https://github.com/Seif-Bob/freerouter-ai/releases/latest) and download `FreeRouterAI-Setup-<version>.exe` (installer, updates itself) or `FreeRouterAI-<version>-win.zip` (portable: unzip and run `FreeRouterAI.exe`). Both are unsigned, so Windows SmartScreen or Defender may warn you. Check the file's SHA-256 hash before you run or restore it: see [Windows security warnings and download verification](docs/en/install/04-windows-warnings.md). Smart App Control has no per-app exception: if it blocks them, use the Store build or [Docker](docs/en/install/01-install.md#docker-compose) instead.
 
 For macOS 12 Monterey or later, choose **arm64 (Apple Silicon)** or **x64 (Intel)**. Both Mac builds also include a ZIP download.
 

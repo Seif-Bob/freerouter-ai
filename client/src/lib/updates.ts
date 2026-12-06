@@ -5,7 +5,11 @@ export function openUpdates(): void {
   window.dispatchEvent(new Event(OPEN_UPDATES_EVENT))
 }
 
-export const RELEASES_URL = 'https://github.com/tashfeenahmed/freellmapi/releases/latest'
+export const RELEASES_URL = 'https://github.com/Seif-Bob/freerouter-ai/releases/latest'
 
-/** The Microsoft Store listing (product 9PBN6G8K2B7F in desktop/electron-builder.yml). */
-export const STORE_URL = 'https://apps.microsoft.com/detail/9PBN6G8K2B7F'
+const STORE_PRODUCT_ID = (import.meta.env.VITE_MSSTORE_APP_ID as string | undefined)?.trim() || ''
+
+/** The Microsoft Store listing (set VITE_MSSTORE_APP_ID once Partner Center assigns a Product ID). */
+export const STORE_URL = STORE_PRODUCT_ID
+  ? `https://apps.microsoft.com/detail/${STORE_PRODUCT_ID}`
+  : 'https://apps.microsoft.com/search?query=FreeRouter+AI'

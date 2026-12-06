@@ -1,13 +1,12 @@
 {
-  "name": "freellmapi-desktop",
-  "version": "1.0.2",
-  "description": "FreeLLMAPI desktop app: local OpenAI-compatible LLM router",
+  "name": "freerouter-ai-desktop",
+  "version": "2.0.0",
+  "description": "FreeRouter AI desktop app: local OpenAI-compatible LLM router",
   "author": {
-    "name": "Tash Ahmed",
-    "email": "tashfene@gmail.com",
-    "url": "https://github.com/tashfeenahmed"
+    "name": "Seif-Bob",
+    "url": "https://github.com/Seif-Bob/freerouter-ai"
   },
-  "homepage": "https://freellmapi.co/",
+  "homepage": "https://github.com/Seif-Bob/freerouter-ai",
   "private": true,
   "type": "module",
   "main": "build/main.mjs",

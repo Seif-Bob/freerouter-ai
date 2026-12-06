@@ -11,7 +11,7 @@
 //
 // Usage: node msstore-gate.mjs [candidate-version]
 // Env: MSSTORE_TENANT_ID, MSSTORE_CLIENT_ID, MSSTORE_CLIENT_SECRET,
-//      MSSTORE_APP_ID (default 9PBN6G8K2B7F), GITHUB_OUTPUT (optional).
+//      MSSTORE_APP_ID, GITHUB_OUTPUT (optional).
 // Writes to GITHUB_OUTPUT: publish=true|false, pending_status, live_version, reason.
 
 import fs from 'node:fs';
@@ -95,7 +95,8 @@ function submissionVersion(submission) {
 }
 
 export async function readStore(env = process.env) {
-  const appId = env.MSSTORE_APP_ID || '9PBN6G8K2B7F';
+  const appId = (env.MSSTORE_APP_ID ?? '').trim();
+  if (!appId) throw new Error('MSSTORE_APP_ID is not set');
   const auth = await token(env);
   const app = await get(`applications/${appId}`, auth);
   let pendingStatus = null;
@@ -113,7 +114,7 @@ export async function readStore(env = process.env) {
 }
 
 async function main() {
-  for (const name of ['MSSTORE_TENANT_ID', 'MSSTORE_CLIENT_ID', 'MSSTORE_CLIENT_SECRET']) {
+  for (const name of ['MSSTORE_TENANT_ID', 'MSSTORE_CLIENT_ID', 'MSSTORE_CLIENT_SECRET', 'MSSTORE_APP_ID']) {
     if (!process.env[name]) throw new Error(`${name} is not set`);
   }
   const candidate = process.argv[2] || null;

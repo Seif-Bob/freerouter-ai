@@ -43,6 +43,7 @@ jobs:
     # Same switch as the tagged job. Fork PRs get no secrets, so skip them.
     if: >-
       (vars.MSSTORE_SUBMIT == 'draft' || vars.MSSTORE_SUBMIT == 'auto') &&
+      vars.MSSTORE_APP_ID != '' &&
       (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: windows-latest
     steps:
@@ -66,6 +67,7 @@ jobs:
         id: gate
         shell: bash
         env:
+          MSSTORE_APP_ID: ${{ vars.MSSTORE_APP_ID }}
           MSSTORE_TENANT_ID: ${{ secrets.MSSTORE_TENANT_ID }}
           MSSTORE_CLIENT_ID: ${{ secrets.MSSTORE_CLIENT_ID }}
           MSSTORE_CLIENT_SECRET: ${{ secrets.MSSTORE_CLIENT_SECRET }}
@@ -120,11 +122,12 @@ jobs:
         shell: bash
         env:
           MODE: ${{ vars.MSSTORE_SUBMIT }}
+          MSSTORE_APP_ID: ${{ vars.MSSTORE_APP_ID }}
         run: |
           set -euo pipefail
           shopt -s nullglob
           pkgs=(store-package/*.msix)
           if [ "${#pkgs[@]}" -ne 1 ]; then echo "::error::expected exactly one .msix, found ${#pkgs[@]}"; exit 1; fi
-          args=(publish "${pkgs[0]}" --appId 9PBN6G8K2B7F --uploadTimeout 1800 --output-stream stdout)
+          args=(publish "${pkgs[0]}" --appId "$MSSTORE_APP_ID" --uploadTimeout 1800 --output-stream stdout)
           if [ "$MODE" != auto ]; then args+=(--noCommit); fi
           msstore "${args[@]}"

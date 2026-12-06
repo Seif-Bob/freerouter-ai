@@ -43,9 +43,9 @@ jobs:
       - name: Platform slug and image name
         run: |
           platform="${{ matrix.platform }}"
-          owner="${{ github.repository_owner }}"
+          repo="${{ github.repository }}"
           echo "PLATFORM_PAIR=${platform//\//-}" >> "$GITHUB_ENV"
-          echo "IMAGE=ghcr.io/${owner,,}/freellmapi" >> "$GITHUB_ENV"
+          echo "IMAGE=ghcr.io/${repo,,}" >> "$GITHUB_ENV"
 
       - name: Log in to GHCR
         if: github.event_name != 'pull_request'
@@ -115,8 +115,8 @@ jobs:
 
       - name: Lowercase image name
         run: |
-          owner="${{ github.repository_owner }}"
-          echo "IMAGE=ghcr.io/${owner,,}/freellmapi" >> "$GITHUB_ENV"
+          repo="${{ github.repository }}"
+          echo "IMAGE=ghcr.io/${repo,,}" >> "$GITHUB_ENV"
 
       - name: Docker metadata
         id: meta

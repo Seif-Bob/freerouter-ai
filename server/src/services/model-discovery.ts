@@ -203,8 +203,12 @@ function priceHintOf(record: Record<string, unknown>): { note: string; isFree: b
       if (value !== undefined) hasUnknownPrice = true;
       continue;
     }
-    const prompt = perMillionTokens(pricing.prompt);
-    const completion = perMillionTokens(pricing.completion);
+    const perMUnit = pricing.unit === 'per_1m_tokens'
+      || pricing.input_usd_per_1m !== undefined
+      || pricing.output_usd_per_1m !== undefined;
+    const readTokenPrice = (raw: unknown) => perMUnit ? priceValue(raw) : perMillionTokens(raw);
+    const prompt = readTokenPrice(pricing.prompt ?? pricing.input ?? pricing.input_usd_per_1m);
+    const completion = readTokenPrice(pricing.completion ?? pricing.output ?? pricing.output_usd_per_1m);
     const request = priceValue(pricing.request);
     const image = priceValue(pricing.image);
     const parts: string[] = [];
@@ -216,8 +220,14 @@ function priceHintOf(record: Record<string, unknown>): { note: string; isFree: b
     if (parts.length > 0) return { note: capNote(parts.join(' ')), isFree: false };
 
     // Missing or invalid token prices are unknown, not zero. Any additional
-    // advertised component must also be explicitly zero before claiming free.
-    if (prompt === 0 && completion === 0 && Object.values(pricing).every(raw => priceValue(raw) === 0)) {
+    // advertised component must also be explicitly zero before claiming free
+    // (ignoring benign currency/unit metadata strings).
+    if (
+      prompt === 0 && completion === 0
+      && Object.entries(pricing).every(([k, raw]) =>
+        (k === 'currency' || k === 'unit') ? typeof raw === 'string' : priceValue(raw) === 0,
+      )
+    ) {
       hasFreePrice = true;
     } else {
       hasUnknownPrice = true;
@@ -289,14 +299,17 @@ const KIND_ID_MARKERS: ReadonlyArray<readonly [DiscoveredModelKind, RegExp]> = [
   ['transcription', /^transcri(be|ption)$/],
   ['transcription', /^sensevoice(small|large)?$/],
   ['transcription', /^voxtral$/],
-  // Text-to-speech families.
+  // Text-to-speech and music families.
   ['audio', /^tts$/],
   ['audio', /^cosyvoice\d*$/],
+  ['audio', /^lyria\d*$/],
+  ['audio', /^speech$/],
   // Video generation: Wan2.2's own tokens (`wan2`, `t2v`, `i2v`) plus ids that
-  // simply say video (HunyuanVideo, LTX-Video, ...).
+  // simply say video (HunyuanVideo, LTX-Video, ...) and dedicated video families.
   ['video', /^wan\d*$/],
   ['video', /^[ti]2v$/],
   ['video', /video/],
+  ['video', /^(seedance|hailuo|kling|r2v)$/],
   // Image generation: diffusion/SD/FLUX/DALL-E/Kolors families. `sd` only as a
   // whole token with optional xl/digits (sd3, sdxl, sd35) so `sdk` stays out.
   ['image', /^diffusion$/],
@@ -307,6 +320,7 @@ const KIND_ID_MARKERS: ReadonlyArray<readonly [DiscoveredModelKind, RegExp]> = [
   ['image', /^kolors$/],
   ['image', /^imagen\d*$/],
   ['image', /^photomaker(v\d+)?$/],
+  ['image', /^banana$/],
 ];
 
 // Upstream type metadata beats the id when it exists: a few relays ship a

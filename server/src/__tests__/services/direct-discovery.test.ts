@@ -126,6 +126,20 @@ describe('direct live model discovery (DIRECT_MODEL_DISCOVERY)', () => {
       ], manualPlat);
       expect(res.accepted.map(m => m.id)).toEqual(['explicitly-free']);
     }
+
+    const tokenharbor = autoRegistrable([
+      { id: 'claude-opus-5', ownedBy: 'tokenharbor', priceNote: '$5/M in $25/M out', isFree: false },
+      { id: 'deepseek-v4.1-flash:free', ownedBy: 'tokenharbor', priceNote: 'free', isFree: true },
+    ], 'tokenharbor');
+    expect(tokenharbor.accepted.map(m => m.id)).toEqual(['deepseek-v4.1-flash:free']);
+    expect(tokenharbor.paid).toBe(1);
+
+    const iteracompute = autoRegistrable([
+      { id: 'paid-unmarked', ownedBy: 'iteracompute' },
+      { id: 'paid-priced', ownedBy: 'iteracompute', priceNote: '$1.5/M in $4.5/M out', isFree: false },
+    ], 'iteracompute');
+    expect(iteracompute.accepted).toEqual([]);
+    expect(iteracompute.paid).toBe(2);
   });
 
   it('discovers across configured platforms when DIRECT_MODEL_DISCOVERY=true', async () => {

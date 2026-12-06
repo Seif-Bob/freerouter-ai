@@ -119,6 +119,42 @@ describe('parseModelCatalog tolerance (#488)', () => {
     })).toEqual([{ id: 'zero', ownedBy: null, priceNote: 'free', isFree: true }]);
   });
 
+  it('reads input_usd_per_1m / output_usd_per_1m pricing (TokenHarbor format)', () => {
+    expect(parseModelCatalog({
+      data: [
+        {
+          id: 'deepseek-v4.1-flash:free',
+          pricing: { input_usd_per_1m: 0, output_usd_per_1m: 0, cache_read_usd_per_1m: 0, cache_write_usd_per_1m: 0 },
+        },
+        {
+          id: 'claude-sonnet-4.6',
+          pricing: { input_usd_per_1m: 3, output_usd_per_1m: 15 },
+        },
+      ],
+    })).toEqual([
+      { id: 'claude-sonnet-4.6', ownedBy: null, priceNote: '$3/M in $15/M out', isFree: false },
+      { id: 'deepseek-v4.1-flash:free', ownedBy: null, priceNote: 'free', isFree: true },
+    ]);
+  });
+
+  it('reads input / output pricing with currency & unit metadata (IteraCompute format)', () => {
+    expect(parseModelCatalog({
+      data: [
+        {
+          id: 'free-model',
+          pricing: { currency: 'USD', unit: 'per_1m_tokens', input: '0', output: '0' },
+        },
+        {
+          id: 'paid-model',
+          pricing: { currency: 'USD', unit: 'per_1m_tokens', input: '0.005', output: '1.5' },
+        },
+      ],
+    })).toEqual([
+      { id: 'free-model', ownedBy: null, priceNote: 'free', isFree: true },
+      { id: 'paid-model', ownedBy: null, priceNote: '$0.005/M in $1.5/M out', isFree: false },
+    ]);
+  });
+
   it.each([
     ['request', '0.000001', '$0.000001/request'],
     ['image', '0.005', '$0.005/image'],
@@ -371,6 +407,11 @@ describe('non-chat kind inferred from the model id (#1051)', () => {
     expect(kindOf('sdxl-turbo')).toBe('image');
     expect(kindOf('sd3-medium')).toBe('image');
     expect(kindOf('dall-e-3')).toBe('image');
+    expect(kindOf('google/lyria-3-pro-preview')).toBe('audio');
+    expect(kindOf('minimax/speech-2.8-hd')).toBe('audio');
+    expect(kindOf('bytedance/doubao-seedance-2-5')).toBe('video');
+    expect(kindOf('kling/kling-3.0')).toBe('video');
+    expect(kindOf('minimax/MiniMax-Hailuo-2.3')).toBe('video');
   });
 
   it('classifies embedding ids, including bare `embed` tokens', () => {

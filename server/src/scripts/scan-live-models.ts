@@ -38,7 +38,7 @@ interface GoogleModelEntry {
   supportedGenerationMethods?: string[];
 }
 
-const GOOGLE_NON_CHAT_RE = /(?:embedding|imagen|veo|tts|\baqa\b|bison|gecko|learnlm|native-audio|-live(?:-|$))/i;
+const GOOGLE_NON_CHAT_RE = /(?:embedding|imagen|veo|tts|\baqa\b|bison|gecko|learnlm|native-audio|-live(?:-|$)|-image(?:-|$)|nano-banana|lyria|transcribe|computer-use|deep-research|antigravity-preview)/i;
 
 function arg(name: string): string | undefined {
   const i = process.argv.indexOf(`--${name}`);

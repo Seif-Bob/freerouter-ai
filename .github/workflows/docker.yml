@@ -11,9 +11,6 @@ permissions:
   contents: read
   packages: write
 
-env:
-  IMAGE: ghcr.io/${{ github.repository_owner }}/freellmapi
-
 # Each platform builds NATIVELY (ubuntu-24.04-arm is free for public repos) —
 # no QEMU. Emulated arm64 builds took ~20 min cold (better-sqlite3 compiles
 # via node-gyp) and their giant gha-cache exports hit backend errors; native
@@ -43,10 +40,12 @@ jobs:
             [registry."docker.io"]
               mirrors = ["mirror.gcr.io"]
 
-      - name: Platform slug
+      - name: Platform slug and image name
         run: |
           platform="${{ matrix.platform }}"
+          owner="${{ github.repository_owner }}"
           echo "PLATFORM_PAIR=${platform//\//-}" >> "$GITHUB_ENV"
+          echo "IMAGE=ghcr.io/${owner,,}/freellmapi" >> "$GITHUB_ENV"
 
       - name: Log in to GHCR
         if: github.event_name != 'pull_request'
@@ -113,6 +112,11 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Lowercase image name
+        run: |
+          owner="${{ github.repository_owner }}"
+          echo "IMAGE=ghcr.io/${owner,,}/freellmapi" >> "$GITHUB_ENV"
 
       - name: Docker metadata
         id: meta

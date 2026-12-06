@@ -261,13 +261,14 @@ function patternMatches(pattern: string, id: string): boolean {
 const FREE_MARKER_REQUIRED_PLATFORMS = new Set([
   'openrouter', 'unorouter', 'bazaarlink', 'routeway', 'requesty', 'kilo',
   'electronhub', 'inferbase', 'aclide', 'router9', 'huggingface', 'nous',
-  'tokenharbor', 'iteracompute',
+  'tokenharbor', 'iteracompute', 'xkiro',
 ]);
 
 // Providers whose `/models` includes credit-billed or paid models without
 // consistent free suffixes: skip unpriced models during automatic passes.
 const MANUAL_ONLY_AUTO_PLATFORMS = new Set([
   'vercel', 'hetzner', 'mistral', 'cohere', 'sail', 'reka', 'opencode',
+  'zhipu', 'dreamprompting',
 ]);
 
 /**

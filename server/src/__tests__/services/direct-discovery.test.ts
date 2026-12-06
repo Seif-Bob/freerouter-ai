@@ -119,13 +119,21 @@ describe('direct live model discovery (DIRECT_MODEL_DISCOVERY)', () => {
     ], 'nous');
     expect(nous.accepted.map(m => m.id)).toEqual(['upstage/solar-mini-4-5:free']);
 
-    for (const manualPlat of ['vercel', 'hetzner', 'mistral']) {
+    for (const manualPlat of ['vercel', 'hetzner', 'mistral', 'zhipu', 'dreamprompting']) {
       const res = autoRegistrable([
         { id: 'unpriced-model', ownedBy: null },
         { id: 'explicitly-free', ownedBy: null, isFree: true },
       ], manualPlat);
       expect(res.accepted.map(m => m.id)).toEqual(['explicitly-free']);
     }
+
+    const xkiro = autoRegistrable([
+      { id: 'openai/gpt-6.1-sol', ownedBy: 'openai', priceNote: '$2/M in $10/M out', isFree: false },
+      { id: 'cohere/command-a', ownedBy: 'cohere', priceNote: 'free', isFree: true },
+      { id: 'qwen/qwen3.8-max:free', ownedBy: 'qwen' },
+    ], 'xkiro');
+    expect(xkiro.accepted.map(m => m.id)).toEqual(['cohere/command-a', 'qwen/qwen3.8-max:free']);
+    expect(xkiro.paid).toBe(1);
 
     const tokenharbor = autoRegistrable([
       { id: 'claude-opus-5', ownedBy: 'tokenharbor', priceNote: '$5/M in $25/M out', isFree: false },

@@ -103,22 +103,22 @@ Microsoft Partner Center requires your **very first submission** for a new app t
   FreeRouter turns scattered free-tier AI provider accounts into one fast, reliable local gateway. Point any OpenAI- or Anthropic-compatible coding agent, chat UI, or script at http://127.0.0.1:31415 and route across dozens of providers with encrypted local key storage, smart model ranking, and automatic rate-limit failover.
 
   KEY FEATURES
-  • Unified Local API Gateway: Exposes OpenAI-compatible (/v1) and Anthropic-compatible endpoints locally on your machine.
-  • Intelligent Routing & Automatic Failover: Scores models across reliability, latency, intelligence, and remaining free-tier quotas, seamlessly failing over when a provider rate-limits you.
-  • Decision Orchestrator & Multi-Model Fusion: Route requests dynamically by capability (reasoning, code, tool calling, vision) or fuse responses across top models.
-  • Encrypted Local Vault: Provider API keys are encrypted and stored strictly on your device inside a local SQLite database.
-  • Built-In Playground & Live Analytics: Test prompts side-by-side, inspect request traces, monitor real-time pool budgets, and configure 21+ coding assistants (Cursor, Cline, Continue, Roo Code, OpenCode, Claude Code, and more) in one click.
-  • System Tray Companion: Lightweight background router with quick copy actions, LAN sharing toggle (off by default), and automatic pre-update backups.
+  • Dynamic Routing & Automatic Failover: Scores models across reliability, latency, intelligence, and remaining free-tier quotas, seamlessly failing over when a provider rate-limits you.
+  • OpenAI & Anthropic Local Gateway: Exposes OpenAI-compatible (/v1) and Anthropic-compatible endpoints locally on your machine and connects 21+ coding assistants (Cursor, Cline, Continue, Roo Code, OpenCode, Claude Code, and more) in one click.
+  • Decision Orchestrator & Multi-Model Fusion: Route requests dynamically by capability (reasoning, code, tool calling, vision) or fuse responses across top models from the built-in Playground.
+  • On-Device Encrypted Vault & Live Analytics: Keeps your provider API keys encrypted in a local SQLite database with live pool budget tracking, request traces, system tray controls, and automatic pre-update backups.
 
   PRIVACY & LOCAL CONTROL
   FreeRouter runs 100% locally on loopback by default. Your API keys and prompts never pass through publisher servers.
+
+  Built quietly for a close friend — Dreams Open Doors Onward.
   ```
 
 - **Release Notes (What's New in 2.0.0):**
   ```text
-  • Rebranded as FreeRouter with new vector iconography and dedicated data directory.
-  • Added Decision orchestrator calibration, Fusion mode, and accurate shared-pool token budget tracking.
-  • Added direct live model discovery opt-in and extended cloud provider support.
+  • Initial Microsoft Store release of FreeRouter.
+  • Includes Decision orchestrator calibration, Fusion mode, and accurate shared-pool token budget tracking.
+  • Includes one-click setup for 21+ coding agents, direct live model discovery opt-in, and extended cloud provider support.
   ```
 
 - **Search Keywords (max 7 in Store):**

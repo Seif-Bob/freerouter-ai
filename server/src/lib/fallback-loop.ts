@@ -179,6 +179,14 @@ function benchKeyAcrossPlatform(
   console.warn(`[FallbackLoop] ${route.platform} key ${route.keyId} ${reason}; benched it on ${benched + 1} model(s) for ${durationMs < 120_000 ? `${Math.round(durationMs / 1000)}s` : `${Math.round(durationMs / 60_000)}min`}`);
 }
 
+/** Platforms whose free models share a single account-wide daily/period quota pool. */
+export const SHARED_FREE_POOL_PLATFORMS = new Set([
+  'xkiro', 'tokenharbor', 'dreamprompting', 'inferbase', 'zhipu',
+  'iteracompute', 'anyapi', 'modelscope', 'clod', 'blaze', 'airforce',
+  'radeon', 'kenari', 'kiosapi', 'routeway', 'bazaarlink', 'unorouter',
+  'requesty', 'router9',
+]);
+
 /** HuggingFace's free-tier router credit is one wallet for every model (#1239). */
 export function isSharedWallet402Platform(platform: string): boolean {
   return platform === 'huggingface';
@@ -217,6 +225,26 @@ export function applyCooldownForError(route: RouteResult, err: any, skipKeys: Se
     // APINex daily check-in, and shared-wallet providers (HuggingFace, #1239).
     benchKeyAcrossPlatform(route, decision.durationMs, decision.source, skipKeys,
       isApinexCheckinRequired(route.platform, err) ? 'requires daily website check-in' : 'is out of credits (402)');
+  } else if (isDailyQuotaExhaustedError(err)) {
+    // Shared-pool platforms (xKiro, Token Harbor, DreamPrompting, etc.) and OpenRouter `:free`
+    // share one account-level quota across sibling free models; bench them together so failover
+    // moves immediately to the next healthy provider instead of burning hops on the same exhausted pool.
+    if (SHARED_FREE_POOL_PLATFORMS.has(route.platform)) {
+      benchKeyAcrossPlatform(route, decision.durationMs, decision.source, skipKeys, 'exhausted its shared free quota');
+    } else if (route.platform === 'openrouter' && route.modelId.endsWith(':free')) {
+      try {
+        const freeSiblings = getDb().prepare(
+          "SELECT model_id FROM models WHERE platform = 'openrouter' AND enabled = 1 AND model_id LIKE '%:free' AND (key_id IS NULL OR key_id = ?)",
+        ).all(route.keyId) as { model_id: string }[];
+        for (const row of freeSiblings) {
+          if (row.model_id === route.modelId) continue;
+          setCooldown('openrouter', row.model_id, route.keyId, decision.durationMs, decision.source);
+          skipKeys.add(`openrouter:${row.model_id}:${route.keyId}`);
+        }
+      } catch (dbErr: any) {
+        console.warn(`[FallbackLoop] could not list openrouter :free models to bench key ${route.keyId}: ${dbErr?.message ?? dbErr}`);
+      }
+    }
   }
   return decision;
 }

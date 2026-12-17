@@ -436,8 +436,8 @@ export function isDailyQuotaExhaustedError(err: any): boolean {
   if (err?.dailyQuotaExhausted === true) return true;
   if (isContextTooLargeError(err)) return false;
   const msg = (err?.message ?? '').toLowerCase().replace(UPGRADE_UPSELL, '');
-  if (!/daily|per[ -_]?day|\btoday\b/.test(msg)) return false;
-  return /allocation|quota|limit|exhaust|used up/.test(msg);
+  if (!/daily|per[ -_]?day|\btoday\b|this period'?s free|rolling \d+-day/.test(msg)) return false;
+  return /allocation|quota|limit|exhaust|used up|allowance/.test(msg);
 }
 
 // A provider-side "this hosted model is temporarily degraded" condition dressed

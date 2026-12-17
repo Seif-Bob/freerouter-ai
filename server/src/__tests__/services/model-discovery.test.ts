@@ -229,6 +229,18 @@ describe('parseModelCatalog tolerance (#488)', () => {
     expect(m).toEqual({ id: 'qwen3-4b', ownedBy: null, contextWindow: 32768, priceNote: 'free', isFree: true });
   });
 
+  it('marks access_tier paid/premium or payment-blocked access as not free', () => {
+    const [prem] = parseModelCatalog({
+      data: [{ id: 'qwen/qwen4-max', access_tier: 'premium', access: { available: false, reason: 'payment_required' } }],
+    });
+    expect(prem).toEqual({ id: 'qwen/qwen4-max', ownedBy: null, priceNote: 'premium', isFree: false });
+
+    const [zeroBlocked] = parseModelCatalog({
+      data: [{ id: 'gated-zero', pricing: { prompt: '0', completion: '0' }, access: { available: false, reason: 'plan_tier_too_low' } }],
+    });
+    expect(zeroBlocked).toEqual({ id: 'gated-zero', ownedBy: null, priceNote: 'paid', isFree: false });
+  });
+
   it('caps a chatty price string so it cannot crowd out the model id (#685)', () => {
     const [m] = parseModelCatalog({
       data: [{ id: 'chatty', price: 'promo: $0.15 per million in, $0.60 per million out' }],
@@ -378,6 +390,17 @@ describe('vision inferred from the model id (#1051)', () => {
       data: [{ id: 'plain-chat-model', architecture: { input_modalities: ['text', 'image'] } }],
     });
     expect(m.vision).toBe(true);
+  });
+
+  it('reads vision from nested capabilities objects (xKiro format)', () => {
+    const [m] = parseModelCatalog({
+      data: [{ id: 'qwen/qwen3-max:free', capabilities: { vision: true, tools: true } }],
+    });
+    expect(m.vision).toBe(true);
+    const [n] = parseModelCatalog({
+      data: [{ id: 'some-vl-model', capabilities: { vision: false } }],
+    });
+    expect(n.vision).toBe(false);
   });
 });
 

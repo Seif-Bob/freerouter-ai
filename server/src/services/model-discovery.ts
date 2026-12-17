@@ -233,6 +233,14 @@ function priceHintOf(record: Record<string, unknown>): { note: string; isFree: b
       hasUnknownPrice = true;
     }
   }
+  const access = asRecord(record['access']);
+  const accessTier = typeof record['access_tier'] === 'string' ? record['access_tier'].trim() : '';
+  const accessBlockedPaid = access?.available === false
+    && /paid|payment|plan|tier|billing/i.test(String(access['reason'] ?? ''));
+  const tierPaid = /^(paid|premium|pro)$/i.test(accessTier);
+  if (accessBlockedPaid || tierPaid) {
+    return { note: capNote(accessTier || 'paid'), isFree: false };
+  }
   return hasFreePrice && !hasUnknownPrice ? { note: 'free', isFree: true } : undefined;
 }
 
@@ -253,8 +261,8 @@ function modalityVision(record: Record<string, unknown>): boolean | undefined {
 }
 
 /** Vision support: a boolean `vision`/`multimodal` flag, an OpenAI-style
- *  `modalities: ["text", "image"]`, or OpenRouter's `architecture` object one
- *  level down. Absent is "unknown" (no badge). */
+ *  `modalities: ["text", "image"]`, nested `capabilities`, or OpenRouter's
+ *  `architecture` object one level down. Absent is "unknown" (no badge). */
 function visionOf(record: Record<string, unknown>): boolean | undefined {
   for (const key of VISION_KEYS) {
     const value = record[key];
@@ -262,6 +270,15 @@ function visionOf(record: Record<string, unknown>): boolean | undefined {
   }
   const top = modalityVision(record);
   if (top !== undefined) return top;
+  const capabilities = asRecord(record['capabilities']);
+  if (capabilities) {
+    for (const key of VISION_KEYS) {
+      const value = capabilities[key];
+      if (typeof value === 'boolean') return value;
+    }
+    const capModality = modalityVision(capabilities);
+    if (capModality !== undefined) return capModality;
+  }
   const architecture = asRecord(record['architecture']);
   return architecture ? modalityVision(architecture) : undefined;
 }

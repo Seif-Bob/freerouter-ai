@@ -17,6 +17,7 @@ import { initDb, getDb } from '../../db/index.js';
 import {
   runFallbackLoop,
   newFallbackState,
+  applyCooldownForError,
   cooldownForError,
   cooldownDecisionForError,
   recordRetryableFailure,
@@ -49,6 +50,7 @@ import { invalidToolArgumentsError } from '../../lib/tool-validate.js';
 import { providerHttpError, providerRequestError } from '../../providers/base.js';
 import { getAllPenalties } from '../../services/router.js';
 import type { RouteResult } from '../../services/router.js';
+import { isOnCooldown } from '../../services/ratelimit.js';
 
 // Distinct keyId AND modelDbId per fake route: the router's penalty map and the
 // cooldown store are module-global, so shared ids would leak state across tests.
@@ -151,6 +153,7 @@ describe('isDailyQuotaExhaustedError + midnight benching (drift: 90s cooldown on
     expect(isDailyQuotaExhaustedError(new Error('Cloudflare API error 429: you have used up your daily free allocation of 10,000 neurons'))).toBe(true);
     expect(isDailyQuotaExhaustedError(new Error('Rate limit exceeded: free-models-per-day'))).toBe(true);
     expect(isDailyQuotaExhaustedError(new Error('You have exceeded your daily request limit'))).toBe(true);
+    expect(isDailyQuotaExhaustedError(new Error("Token Harbor API error 429: You've used this period's free allowance. Your next rolling 7-day period begins in 2 days."))).toBe(true);
   });
 
   it('does not flag per-minute 429s or generic errors', () => {
@@ -1095,5 +1098,48 @@ describe('retryable quota errors with token counts', () => {
     recordRetryableFailure(route, err, state);
     expect(state.skipModels.has(route.modelDbId)).toBe(false);
     expect(state.skipKeys.has(`${route.platform}:${route.modelId}:${route.keyId}`)).toBe(true);
+  });
+
+  it('benches shared-pool sibling models on xkiro/tokenharbor daily or period exhaustion', () => {
+    const db = getDb();
+    db.prepare(`INSERT OR IGNORE INTO models (platform, model_id, display_name, intelligence_rank, speed_rank, enabled) VALUES ('xkiro', 'test-xk-1:free', 'XK1', 10, 10, 1)`).run();
+    db.prepare(`INSERT OR IGNORE INTO models (platform, model_id, display_name, intelligence_rank, speed_rank, enabled) VALUES ('xkiro', 'test-xk-2:free', 'XK2', 10, 10, 1)`).run();
+
+    const route = fakeRoute({ platform: 'xkiro', modelId: 'test-xk-1:free', keyId: 8801 });
+    const skipKeys = new Set<string>([`xkiro:test-xk-1:free:8801`]);
+    const err = Object.assign(new Error("xKiro API error 429: You've reached today's free-model token quota."), { status: 429 });
+
+    applyCooldownForError(route, err, skipKeys);
+    expect(isOnCooldown('xkiro', 'test-xk-1:free', 8801)).toBe(true);
+    expect(isOnCooldown('xkiro', 'test-xk-2:free', 8801)).toBe(true);
+    expect(skipKeys.has('xkiro:test-xk-2:free:8801')).toBe(true);
+
+    db.prepare(`INSERT OR IGNORE INTO models (platform, model_id, display_name, intelligence_rank, speed_rank, enabled) VALUES ('tokenharbor', 'th-a:free', 'THA', 10, 10, 1)`).run();
+    db.prepare(`INSERT OR IGNORE INTO models (platform, model_id, display_name, intelligence_rank, speed_rank, enabled) VALUES ('tokenharbor', 'th-b:free', 'THB', 10, 10, 1)`).run();
+    const thRoute = fakeRoute({ platform: 'tokenharbor', modelId: 'th-a:free', keyId: 8802 });
+    const thSkips = new Set<string>([`tokenharbor:th-a:free:8802`]);
+    const thErr = Object.assign(new Error("Token Harbor API error 429: You've used this period's free allowance. Your next rolling 7-day period begins in 2 days."), { status: 429 });
+
+    applyCooldownForError(thRoute, thErr, thSkips);
+    expect(isOnCooldown('tokenharbor', 'th-b:free', 8802)).toBe(true);
+    expect(thSkips.has('tokenharbor:th-b:free:8802')).toBe(true);
+  });
+
+  it('benches sibling :free models on openrouter daily exhaustion while leaving paid models unbenched', () => {
+    const db = getDb();
+    db.prepare(`INSERT OR IGNORE INTO models (platform, model_id, display_name, intelligence_rank, speed_rank, enabled) VALUES ('openrouter', 'test-or-free-a:free', 'ORA', 10, 10, 1)`).run();
+    db.prepare(`INSERT OR IGNORE INTO models (platform, model_id, display_name, intelligence_rank, speed_rank, enabled) VALUES ('openrouter', 'test-or-free-b:free', 'ORB', 10, 10, 1)`).run();
+    db.prepare(`INSERT OR IGNORE INTO models (platform, model_id, display_name, intelligence_rank, speed_rank, enabled) VALUES ('openrouter', 'test-or-paid', 'ORP', 10, 10, 1)`).run();
+
+    const route = fakeRoute({ platform: 'openrouter', modelId: 'test-or-free-a:free', keyId: 8803 });
+    const skipKeys = new Set<string>([`openrouter:test-or-free-a:free:8803`]);
+    const err = Object.assign(new Error('OpenRouter API error 429: Rate limit exceeded: free-models-per-day'), { status: 429 });
+
+    applyCooldownForError(route, err, skipKeys);
+    expect(isOnCooldown('openrouter', 'test-or-free-a:free', 8803)).toBe(true);
+    expect(isOnCooldown('openrouter', 'test-or-free-b:free', 8803)).toBe(true);
+    expect(isOnCooldown('openrouter', 'test-or-paid', 8803)).toBe(false);
+    expect(skipKeys.has('openrouter:test-or-free-b:free:8803')).toBe(true);
+    expect(skipKeys.has('openrouter:test-or-paid:8803')).toBe(false);
   });
 });
